@@ -1403,7 +1403,7 @@ function cidDoExame(e){ const ov=cidsOverride(); if(ov[e]!=null) return ov[e]; r
 function nomeDoCid(c){ const ch=marcados("hd").find(x=>x.dataset.cid===c); if(ch) return nomeChip(ch);
   const x=cidsEscolhidos().find(([k])=>k===c); if(x) return x[1]; const k=EP.CIDS_COMUNS.find(([k])=>k===c); return k?k[1]:""; }
 // nenhuma regra casou: texto padrão SEM CID (CID sem relação com o exame seria pior que nenhum)
-function justAuto(exame){ const c=cidDoExame(exame), t=EP.justPorCid(exame,c); return c&&t?`${t} CID ${c}.`:t; }
+function justAuto(exame){ const c=cidDoExame(exame), t=EP.justPorCid(exame,c); return c&&t&&!t.includes(c)?`${t} CID ${c}.`:t; }
 function justEditadas(){ try{ return JSON.parse(v("ex-justs")||"{}"); }catch(_){ return {}; } }
 function justificativas(){ const ed=justEditadas(); const o={}; for(const e of examesPedidos()) o[e]=(ed[e]!=null?ed[e]:justAuto(e)).trim(); return o; }
 let justSig="";
