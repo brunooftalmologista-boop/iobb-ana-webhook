@@ -84,9 +84,9 @@ table.lista td.nome{color:var(--pri);font-weight:500}
 
 /* ---- ficha ---- */
 /* faixa fixa do paciente (23/11/2026): aparece quando o cabeçalho sai da tela */
-#pac-fixo{position:fixed;top:52px;z-index:15;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.08);padding:8px 16px;display:flex;gap:6px 16px;flex-wrap:wrap;align-items:baseline;font-size:13.5px;line-height:1.35}
-#pac-fixo .n{font:700 15px var(--f-body);text-transform:uppercase;letter-spacing:.01em}
-#pac-fixo b{font-weight:500}
+#pac-fixo{position:fixed;top:52px;z-index:15;background:var(--pri-soft);border-bottom:2px solid var(--pri);border-left:5px solid var(--pri);box-shadow:0 4px 14px rgba(0,0,0,.18);padding:10px 18px;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;font-size:14.5px;line-height:1.4;color:var(--ink)}
+#pac-fixo .n{font:700 18px var(--f-body);text-transform:uppercase;letter-spacing:.02em;color:var(--pri)}
+#pac-fixo b{font-weight:700}
 @media print{#pac-fixo{display:none!important}}
 .cab-pac{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px}
 .avatar{width:84px;height:84px;border-radius:50%;background:#607d8b;color:#fff;display:grid;place-items:center;font-size:30px}
