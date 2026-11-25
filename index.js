@@ -11099,6 +11099,61 @@ app.get("/api/prontuario/agendamento/:id", requireMedico, async (req, res) => {
     res.json({ tel: a.paciente_telefone, nome: a.paciente_nome });
   } catch (e) { res.status(500).json({ error: "Não consegui abrir." }); }
 });
+// ===== PRONTUÁRIOS SEM FINALIZAR (25/11/2026) ==============================
+// O Dr. Bruno às vezes deixa o atendimento aberto e esquece de finalizar. Em
+// 25/11 havia 17 abertos (de 14/10 a 17/11), 12 deles com texto escrito.
+// Dois avisos, a pedido dele: (1) a agenda, só no login do médico, marca a
+// consulta e lista os abertos; (2) às 19h, se ficou algo aberto DO DIA, vai
+// um resumo para o WhatsApp dele (AUDITORIA_DESTINO). Importados do iClinic
+// nunca contam: nascem finalizados, mas o filtro protege de um que não nasça.
+async function prontuariosAbertos() {
+  const { data, error } = await supabase.from("prontuario_consultas")
+    .select("id, appointment_id, paciente_nome, data_consulta, created_at, updated_at, texto, importado:dados->>importado")
+    .is("finalizado_em", null).order("data_consulta", { ascending: false }).limit(300);
+  if (error) throw error;
+  return (data || []).filter(c => String(c.importado) !== "true").map(c => ({
+    id: c.id, appointment_id: c.appointment_id || null, nome: c.paciente_nome || "—",
+    data_consulta: c.data_consulta || c.created_at, atualizado_em: c.updated_at || c.created_at,
+    // "Vazio" = abriu e não escreveu nada. Fica numa linha à parte e pode ser
+    // descartado; o que tem texto só sai finalizando.
+    vazio: !String(c.texto || "").trim(),
+  }));
+}
+app.get("/api/prontuario/abertos", requireMedico, async (req, res) => {
+  try { res.json({ ok: true, abertos: await prontuariosAbertos() }); }
+  catch (e) { console.error("[Prontuário] abertos falhou:", e.message); res.status(500).json({ error: "Não consegui ler os prontuários abertos." }); }
+});
+// Abre a ficha a partir do id do ATENDIMENTO (os abertos sem agendamento não
+// têm o ?ag=). O link leva só o id, como o da agenda.
+app.get("/api/prontuario/consulta-ref/:cid", requireMedico, async (req, res) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.cid)) return res.status(400).json({ error: "Atendimento inválido." });
+    const { data: c } = await supabase.from("prontuario_consultas").select("paciente_telefone, paciente_nome").eq("id", req.params.cid).maybeSingle();
+    if (!c || !ult8(c.paciente_telefone) || !primNome(c.paciente_nome)) return res.status(404).json({ error: "Não achei este atendimento." });
+    res.json({ tel: c.paciente_telefone, nome: c.paciente_nome });
+  } catch (e) { res.status(500).json({ error: "Não consegui abrir." }); }
+});
+// Descarta um atendimento aberto SEM NADA ESCRITO (clique do médico, com
+// confirmação na página). Qualquer conteúdo — texto, adendo, documento ou
+// exame ligado a ele — impede: aí o caminho é finalizar.
+app.post("/api/prontuario/atendimento/:cid/descartar", requireMedico, async (req, res) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.cid)) return res.status(400).json({ error: "Atendimento inválido." });
+    const { data: c, error } = await supabase.from("prontuario_consultas")
+      .select("id, finalizado_em, texto, adendos, importado:dados->>importado").eq("id", req.params.cid).maybeSingle();
+    if (error) throw error;
+    if (!c) return res.status(404).json({ error: "Atendimento não encontrado." });
+    if (c.finalizado_em || String(c.importado) === "true") return res.status(409).json({ error: "Este atendimento já foi finalizado; não dá para descartar." });
+    if (String(c.texto || "").trim() || (Array.isArray(c.adendos) && c.adendos.length))
+      return res.status(409).json({ error: "Este atendimento tem texto escrito. Abra e finalize." });
+    const { count } = await supabase.from("prontuario_anexos").select("id", { count: "exact", head: true }).eq("consulta_id", c.id);
+    if (count) return res.status(409).json({ error: "Há documento ou exame ligado a este atendimento. Abra e finalize." });
+    const { error: e2 } = await supabase.from("prontuario_consultas").delete().eq("id", c.id).is("finalizado_em", null);
+    if (e2) throw e2;
+    console.log(`[Prontuário] Atendimento vazio ${c.id} descartado pelo médico.`);
+    res.json({ ok: true });
+  } catch (e) { console.error("[Prontuário] descartar falhou:", e.message); res.status(500).json({ error: "Não consegui descartar." }); }
+});
 app.post("/api/prontuario/juntar", requireMedico, async (req, res) => {
   try {
     const { de_chave, para_tel, para_nome } = req.body || {};
@@ -15065,6 +15120,67 @@ function startAuditoriaDiaria() {
     : `[Auditoria] Agendador ativo (diária a partir das ${h}h, ${h >= 14 ? "relatório sobre AMANHÃ" : "relatório sobre HOJE"}) → ${maskFone(AUDITORIA_DESTINO)}.`));
 }
 
+// ===== AVISO DAS 19H: PRONTUÁRIO ABERTO DO DIA (25/11/2026) ================
+// Pedido do Dr. Bruno: "de vez em quando esqueço o prontuário aberto e não
+// finalizo". A agenda já marca (login do médico); este resumo pega o dia em
+// que ele fechou tudo e foi embora. Só sai quando ficou algo aberto DO DIA —
+// os de dias anteriores entram como uma linha de contagem, para não virar um
+// lembrete diário do mesmo atraso. Vai só para o número dele (AUDITORIA_DESTINO),
+// nunca para paciente nem equipe. Hora: settings.pront_abertos_hora ("off"
+// desliga), padrão 19.
+async function horaProntAbertos() {
+  try {
+    const { data } = await supabase.from("settings").select("value").eq("key", "pront_abertos_hora").maybeSingle();
+    const v = String(data?.value || "").trim().toLowerCase();
+    if (v === "off") return null;
+    if (v !== "" && !isNaN(Number(v))) return Number(v);
+  } catch (_) { /* usa o padrão */ }
+  return 19;
+}
+async function montarAvisoProntAbertos() {
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: TZ_BR });
+  const dia = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ_BR });
+  const todos = await prontuariosAbertos();
+  const doDia = todos.filter(c => dia(c.data_consulta) === hoje);
+  if (!doDia.length) return null;
+  const antigos = todos.filter(c => dia(c.data_consulta) < hoje);
+  const hora = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: TZ_BR, hour: "2-digit", minute: "2-digit" });
+  const linhas = doDia.slice().sort((a, b) => new Date(a.data_consulta) - new Date(b.data_consulta))
+    .map(c => `• ${hora(c.data_consulta)} — ${c.nome}${c.vazio ? " _(aberto sem nada escrito)_" : ""}`);
+  const comTexto = antigos.filter(c => !c.vazio).length, vazios = antigos.length - comTexto;
+  const resto = antigos.length
+    ? `\n\nDe dias anteriores ainda há *${comTexto}* sem finalizar${vazios ? ` (e ${vazios} aberto(s) sem nada escrito)` : ""}.`
+    : "";
+  return `🩺 *Prontuário sem finalizar — hoje*\n\nFicaram *${doDia.length}* atendimento(s) aberto(s):\n${linhas.join("\n")}${resto}\n\nNa agenda (login Dr. Bruno) eles aparecem com ⚠️; a faixa amarela no alto lista todos com o link.`;
+}
+function startAvisoProntAbertos() {
+  const check = async () => {
+    try {
+      const hora = await horaProntAbertos();
+      if (hora === null) return;
+      const nowBr = new Date(new Date().toLocaleString("en-US", { timeZone: TZ_BR }));
+      if (nowBr.getHours() < hora) return;
+      const hoje = new Date().toLocaleDateString("en-CA", { timeZone: TZ_BR });
+      const { data } = await supabase.from("settings").select("value").eq("key", "pront_abertos_last").maybeSingle();
+      if (data?.value === hoje) return;                       // já avaliado hoje
+      const texto = await montarAvisoProntAbertos();
+      if (texto) {
+        const r = await trySendWhatsApp(AUDITORIA_DESTINO, texto);
+        // Janela de 24h fechada: tenta de novo no próximo ciclo (30 min) até
+        // ele escrever para a clínica; o dia só é dado por encerrado se entregou.
+        if (!r?.ok) { console.error("[ProntAbertos] Envio falhou:", JSON.stringify(r || {})); return; }
+        console.log("[ProntAbertos] Aviso enviado.");
+      }
+      await supabase.from("settings").upsert({ key: "pront_abertos_last", value: hoje });
+    } catch (e) { console.error("[ProntAbertos] scheduler:", e.message); }
+  };
+  setInterval(check, 30 * 60 * 1000);
+  check();
+  horaProntAbertos().then(h => console.log(h === null
+    ? "[ProntAbertos] Desativado (pront_abertos_hora=off)."
+    : `[ProntAbertos] Ativo: a partir das ${h}h, se ficou prontuário aberto do dia → ${maskFone(AUDITORIA_DESTINO)}.`));
+}
+
 // ===== DEVOLUÇÃO DE CONVERSA À ANA =========================================
 // A secretária assume uma conversa e nem sempre a devolve — havia 77 paradas
 // assim. Toda vez que uma dessas pessoas escreve de novo, cai no silêncio.
@@ -15323,5 +15439,6 @@ startLembreteScheduler(); // confirmação da véspera (inerte até o template n
 startRetornoAna();        // devolve à Ana conversa que a secretária assumiu e largou
 carregarBaseHistoricaUmaVez();   // 21/09/2026 — ver a função; roda só com a tabela vazia
 startAuditoriaDiaria();   // relatório de manhã no WhatsApp: a quem ligar + o que falhou
+startAvisoProntAbertos(); // 19h: prontuário que ficou aberto no dia → WhatsApp do Dr. Bruno
 
 app.listen(process.env.PORT || 3000, () => console.log("Ana online!"));

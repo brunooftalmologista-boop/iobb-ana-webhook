@@ -2870,6 +2870,11 @@ setInterval(()=>{ if(!$("#raiz").hidden) carregaPedidosPend(); },60000);
   if(ag){ history.replaceState(null,"",location.pathname);
     try{ const r=await api(`/api/prontuario/agendamento/${encodeURIComponent(ag)}`); await abrirFicha(r.tel,r.nome); }
     catch(e){ diag("agenda_abrir_falhou",`${e.status||""} ${e.msg||e.message||e}`); status(e.msg||"Não consegui abrir a ficha deste agendamento.","erro"); } }
+  // vindo da lista "prontuários sem finalizar" da agenda: /prontuario?c=<id do atendimento>
+  const cid=!ag&&new URLSearchParams(location.search).get("c");
+  if(cid){ history.replaceState(null,"",location.pathname);
+    try{ const r=await api(`/api/prontuario/consulta-ref/${encodeURIComponent(cid)}`); await abrirFicha(r.tel,r.nome); }
+    catch(e){ diag("aberto_abrir_falhou",`${e.status||""} ${e.msg||e.message||e}`); status(e.msg||"Não consegui abrir a ficha deste atendimento.","erro"); } }
 })();
 })();
 </script>

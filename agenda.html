@@ -129,6 +129,16 @@
   .ag-pres.atendido{background:#0a7d3c;color:#fff}
   .ag-pres.faltou{background:#b3261e;color:#fff}
   .ag-pres.conf{background:#25d366;color:#08301c}
+  /* 25/11/2026: prontuário aberto e não finalizado (só no login do médico) */
+  .ag-pres.pront{background:#fff3cd;color:#7a4b00;border:1px solid #e0a800}
+  #pront-aviso{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#fff3cd;border:1px solid #e0a800;border-left:5px solid #e0a800;color:#5c3d00;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+  #pront-aviso button{margin-left:auto}
+  .pab-sec{font-weight:800;font-size:13px;color:#0e2a43;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.03em}
+  .pab-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid #e9edef;font-size:14px}
+  .pab-row .q{font-variant-numeric:tabular-nums;color:#54656f;min-width:120px}
+  .pab-row .n{font-weight:700;flex:1;min-width:140px}
+  .pab-row .hoje{font-size:11px;font-weight:700;background:#e8f2fb;color:#0e2a43;border-radius:6px;padding:1px 6px;margin-left:4px}
+  .pab-row .pbtn{padding:6px 12px;font-size:13px;text-decoration:none}
 
   /* modais no estilo do painel (detalhes + marcar horário) */
   .modal-bg{position:fixed;inset:0;background:rgba(11,20,26,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:16px;overflow:auto}
@@ -204,6 +214,7 @@
 
 <!-- view GRADE -->
 <div class="wrap larga" id="grade" style="display:none">
+  <div id="pront-aviso" hidden></div>
   <div class="ag-card">
     <div id="ag-body" class="ag-body" style="display:none"></div>
     <div id="ag-week" class="ag-week"></div>
@@ -319,6 +330,18 @@
     <div class="pmodal-actions">
       <button class="pbtn ghost" id="ind-encerradas">Ver encerradas</button>
       <button class="pbtn primary" id="ind-fechar">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Prontuários sem finalizar (25/11/2026 — só no login do médico) -->
+<div class="modal-bg" id="pab-modal">
+  <div class="pmodal" style="width:min(680px,96vw)">
+    <h3>⚠️ Prontuários sem finalizar</h3>
+    <p id="pab-resumo" style="color:#54656f;font-size:13.5px">Carregando…</p>
+    <div id="pab-lista"></div>
+    <div class="pmodal-actions">
+      <button class="pbtn primary" id="pab-fechar">Fechar</button>
     </div>
   </div>
 </div>
@@ -595,6 +618,7 @@ async function agLoad(){
     const [fs,ap]=await Promise.all([
       api('/api/agenda/slots?unidade='+u),
       api('/api/agenda/appointments?unidade='+u+'&from='+from.toISOString()+'&to='+to.toISOString()),
+      carregarProntAbertos(),
     ]);
     agFree=(fs&&fs.slots)||[]; agBooked=(ap&&ap.appointments)||[];
     agRender();
@@ -617,7 +641,7 @@ function agRender(){
     const via=a.origem==='ana'?' · via Ana':'';
     if(a.origem==='bloqueio') return `<div class="ag-slot booked blk" data-id="${a.id}" title="Horário bloqueado — clique para liberar"><div><b>${hora}</b> · 🚫 Bloqueado<br><small>${esc(a.motivo||'')}</small></div></div>`;
     const enc=a.encaixe?'<span class="ag-enctag">ENCAIXE</span>':'';
-    return `<div class="ag-slot booked${a.origem==='ana'?' ana':''}${a.encaixe?' enc':''}" data-id="${a.id}" title="Ver detalhes"><div><b>${hora}</b> · ${nome} ${hold}${enc}${tagPresenca(a)}<br><small>${esc(a.convenio||'')}${via}</small></div><span style="display:flex;gap:2px"><button class="ag-enc-btn" data-enc-ini="${esc(a.inicio)}" title="Encaixar outro paciente neste horário">＋</button><button class="ag-cancel" data-id="${a.id}" title="Cancelar">✕</button></span></div>`;
+    return `<div class="ag-slot booked${a.origem==='ana'?' ana':''}${a.encaixe?' enc':''}" data-id="${a.id}" title="Ver detalhes"><div><b>${hora}</b> · ${nome} ${hold}${enc}${tagPresenca(a)}${tagPront(a)}<br><small>${esc(a.convenio||'')}${via}</small></div><span style="display:flex;gap:2px"><button class="ag-enc-btn" data-enc-ini="${esc(a.inicio)}" title="Encaixar outro paciente neste horário">＋</button><button class="ag-cancel" data-id="${a.id}" title="Cancelar">✕</button></span></div>`;
   }).join('');
 }
 // Selo de comparecimento na própria grade — a secretária vê num relance quem
@@ -640,6 +664,76 @@ function tagPresenca(a){
   if(a.confirmado_em) return `<span class="ag-pres conf" title="Confirmou pelo WhatsApp em ${esc(dataBR(a.confirmado_em)+' às '+horaBR(a.confirmado_em))}">✓ confirmou</span>`;
   return '';
 }
+// ===== Prontuário aberto e não finalizado (25/11/2026) =====================
+// Só no login do médico (o servidor barra os outros com 403). A etiqueta vale
+// para consulta que já começou; a faixa amarela conta só os de DIAS ANTERIORES
+// (os de hoje ainda podem estar em atendimento — esses vão no WhatsApp das 19h).
+var PRONT_ABERTOS=new Map(), PRONT_LISTA=[];   // var: agLoad pode rodar no boot antes desta linha (let daria ReferenceError)
+function ehMedico(){ return emailLogado()==='bruno@iobb.local'; }
+function passou(a){ return new Date(a.inicio).getTime()<=Date.now(); }
+function alvoLink(){ const noApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; return noApp?'':' target="_blank" rel="noopener"'; }
+async function carregarProntAbertos(){
+  if(!ehMedico()){ PRONT_ABERTOS=new Map(); PRONT_LISTA=[]; avisoProntAbertos(); return; }
+  try{
+    const d=await api('/api/prontuario/abertos');
+    if(!d||!Array.isArray(d.abertos)) return;          // falhou: mantém o que tinha
+    PRONT_LISTA=d.abertos;
+    PRONT_ABERTOS=new Map(d.abertos.filter(c=>c.appointment_id).map(c=>[String(c.appointment_id),c]));
+  }catch(e){ return; }
+  avisoProntAbertos();
+}
+function tagPront(a){
+  return PRONT_ABERTOS.has(String(a.id))&&passou(a)
+    ? '<span class="ag-pres pront" title="O atendimento está aberto no prontuário e não foi finalizado">⚠️ não finalizado</span>' : '';
+}
+function avisoProntAbertos(){
+  const el=$('#pront-aviso'), hoje=agDayStr(new Date());
+  const antigos=PRONT_LISTA.filter(c=>agDayStr(new Date(c.data_consulta))<hoje);
+  const comTexto=antigos.filter(c=>!c.vazio).length, vazios=antigos.length-comTexto;
+  if(!antigos.length){ el.hidden=true; el.innerHTML=''; return; }
+  el.innerHTML='<span>⚠️ <b>'+(comTexto?comTexto+' prontuário'+(comTexto>1?'s':'')+' sem finalizar':'Nenhum prontuário com texto sem finalizar')+'</b> de dias anteriores'
+    +(vazios?' · '+vazios+' aberto'+(vazios>1?'s':'')+' sem nada escrito':'')+'</span>'
+    +'<button class="btn ghost" id="pab-abrir" style="background:#fff;color:#5c3d00;border:1px solid #e0a800">Ver lista</button>';
+  el.hidden=false;
+  $('#pab-abrir').onclick=abrirProntAbertos;
+}
+function renderProntAbertos(){
+  const hoje=agDayStr(new Date()), alvo=alvoLink();
+  const ord=PRONT_LISTA.slice().sort((x,y)=>new Date(y.data_consulta)-new Date(x.data_consulta));
+  const linha=c=>{
+    const d=new Date(c.data_consulta), eHoje=agDayStr(d)===hoje;
+    return '<div class="pab-row"><span class="q">'+esc(dataBR(c.data_consulta)+' '+horaBR(c.data_consulta))+'</span>'
+      +'<span class="n">'+esc(c.nome||'—')+(eHoje?'<span class="hoje">hoje</span>':'')+'</span>'
+      +'<a class="pbtn primary" href="/prontuario?c='+encodeURIComponent(c.id)+'"'+alvo+'>Abrir</a>'
+      +(c.vazio?'<button class="pbtn ghost" data-descartar="'+esc(c.id)+'" title="Apaga este atendimento vazio (não há nada escrito nele)">Descartar</button>':'')
+      +'</div>';
+  };
+  const com=ord.filter(c=>!c.vazio), vaz=ord.filter(c=>c.vazio);
+  $('#pab-resumo').textContent=PRONT_LISTA.length
+    ? 'Abra a ficha e clique em “Continuar atendimento” para finalizar. Os vazios podem ser descartados.'
+    : 'Nenhum prontuário aberto. Tudo finalizado ✓';
+  $('#pab-lista').innerHTML=(com.length?'<div class="pab-sec">Com texto — falta finalizar ('+com.length+')</div>'+com.map(linha).join(''):'')
+    +(vaz.length?'<div class="pab-sec">Abertos sem nada escrito ('+vaz.length+')</div>'+vaz.map(linha).join(''):'');
+}
+async function abrirProntAbertos(){
+  $('#pab-modal').classList.add('show');
+  renderProntAbertos();
+}
+$('#pab-fechar').onclick=()=>{ $('#pab-modal').classList.remove('show'); agRefresh(); };
+$('#pab-lista').addEventListener('click', async e=>{
+  const b=e.target.closest('[data-descartar]'); if(!b) return;
+  // confirmação na própria página (o confirm() do navegador some no app instalado)
+  if(b.dataset.conf!=='1'){ b.dataset.conf='1'; b.textContent='Confirmar descarte?'; b.classList.remove('ghost'); b.classList.add('danger'); return; }
+  b.disabled=true;
+  try{
+    const r=await api('/api/prontuario/atendimento/'+encodeURIComponent(b.dataset.descartar)+'/descartar',{method:'POST'});
+    if(!r||!r.ok){ toast((r&&r.error)||'Não consegui descartar.'); b.disabled=false; return; }
+    PRONT_LISTA=PRONT_LISTA.filter(c=>c.id!==b.dataset.descartar);
+    PRONT_ABERTOS=new Map(PRONT_LISTA.filter(c=>c.appointment_id).map(c=>[String(c.appointment_id),c]));
+    toast('Atendimento vazio descartado.'); renderProntAbertos(); avisoProntAbertos();
+  }catch(err){ if(String(err.message)!=='401') toast('Falha de conexão.'); b.disabled=false; }
+});
+
 $('#ag-body').addEventListener('click', async e=>{
   const free=e.target.closest('.ag-slot.free');
   if(free){ openAgBook(free.dataset.ini); return; }
@@ -676,6 +770,7 @@ async function agLoadWeek(){
       api('/api/agenda/appointments?from='+from.toISOString()+'&to='+to.toISOString()),
       api('/api/agenda/slots?unidade='+encodeURIComponent('Conjunto Nacional')),
       api('/api/agenda/slots?unidade='+encodeURIComponent('Taguatinga')),
+      carregarProntAbertos(),
     ]);
     agBooked=(ap&&ap.appointments)||[];
     agFree=[...((fsC&&fsC.slots)||[]),...((fsT&&fsT.slots)||[])];
@@ -699,7 +794,7 @@ function agRenderWeek(days){
       if(a.origem==='bloqueio') return `<div class="ag-wslot booked blk" data-id="${a.id}" title="Horário bloqueado — clique para liberar"><b>${hora}</b> 🚫 Bloqueado</div>`;
       const encTag=a.encaixe?'<span class="ag-enctag">ENC</span>':'';
       const conv=String(a.convenio||'').trim();
-      return `<div class="ag-wslot booked${a.origem==='ana'?' ana':''}${a.encaixe?' enc':''}" data-id="${a.id}" title="Ver detalhes${conv?' — '+esc(conv):''}"><b>${hora}</b> ${esc(a.paciente_nome||'—')} ${hold}${anaTag}${encTag}${tagPresenca(a)}<span class="ag-conv">${conv?esc(conv):'<i>convênio não informado</i>'}</span></div>`;
+      return `<div class="ag-wslot booked${a.origem==='ana'?' ana':''}${a.encaixe?' enc':''}" data-id="${a.id}" title="Ver detalhes${conv?' — '+esc(conv):''}"><b>${hora}</b> ${esc(a.paciente_nome||'—')} ${hold}${anaTag}${encTag}${tagPresenca(a)}${tagPront(a)}<span class="ag-conv">${conv?esc(conv):'<i>convênio não informado</i>'}</span></div>`;
     }).join('') : '<div class="ag-day-empty">—</div>';
     return `<div class="ag-day"><div class="ag-day-h${ds===hojeStr?' hoje':''}">${head}<small>${esc(unidade)}</small><button class="ag-day-enc" data-enc-dia="${ds}" data-unidade="${esc(unidade)}" title="Marcar um encaixe neste dia">＋ encaixe</button></div>${corpo}</div>`;
   }).join('');
@@ -727,7 +822,8 @@ function botoesAbrir(a){
   // No app, abre na própria janela (volta-se pelo ⌂); no navegador, aba nova.
   const noApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
   const alvo=noApp?'':' target="_blank" rel="noopener"';
-  const pront=medico&&a.paciente_telefone?`<a class="btn" href="/prontuario?ag=${encodeURIComponent(a.id)}"${alvo}>🩺 Abrir prontuário</a>`:'';
+  const aberto=medico&&PRONT_ABERTOS.get(String(a.id));
+  const pront=medico&&a.paciente_telefone?`<a class="btn" href="/prontuario?ag=${encodeURIComponent(a.id)}"${alvo}>${aberto&&passou(a)?'⚠️ Finalizar prontuário':'🩺 Abrir prontuário'}</a>`:'';
   const pre=`<a class="btn ${medico?'ghost':''}" href="/pre-exame?ag=${encodeURIComponent(a.id)}&dia=${dia}"${alvo}>🔬 Abrir pré-exame</a>`;
   $('#agdet-abrir').innerHTML=pront+pre;
 }
