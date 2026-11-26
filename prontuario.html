@@ -2213,6 +2213,11 @@ async function abrirFicha(tel,nome,manterAtend){
     if(!manterAtend){ const aberta=(r.consultas||[]).find(c=>!c.finalizado_em&&(!r.hoje||c.appointment_id===r.hoje.id||!c.appointment_id));
       pararRelogio(); atend=null; modoAtend(false);
       const fimHoje=!aberta&&r.hoje&&(r.consultas||[]).find(c=>c.appointment_id===r.hoje.id&&c.finalizado_em&&!c.dados?.importado&&diaBR(c.finalizado_em)===diaBR(Date.now()));
+      // O botão diz "Continuar" — então tem de continuar ESTE. Até 26/11/2026 o clique
+      // chamava iniciar() sem id, e o servidor (sem agendamento hoje) só procurava
+      // abertos SEM agendamento: criava um atendimento novo, vazio. Era o "finalizei
+      // e continua aberto" — o de 17/11 nunca era tocado.
+      ficha.abertaId=aberta?aberta.id:null;
       if(aberta) $("#btn-atend").textContent="▶ Continuar atendimento";
       else if(fimHoje) $("#btn-atend").textContent="↺ Reabrir atendimento"; }
   }catch(e){ if(e.status===401) return status(MSG_SESSAO,"erro"); diag("ficha_falhou",`${e.status||""} ${e.msg||e.message||e} ${String(e.stack||"").split("\n")[1]||""}`); $("#lat-lista").textContent=e.msg||"Não consegui abrir a ficha."; }
@@ -2470,7 +2475,7 @@ async function iniciar(consultaId){
     carregaPref().then(marcaFavs); carregaPosologias(); mostraTrazer(); preparaAtestado(); $("#mod-st").textContent=""; desenhaAnexosAt(); $("#ind-form").hidden=true; $("#ind-abrir").hidden=false; $("#ind-st").textContent=""; carregaIndicacoesPac(); $("#s-anamnese").scrollIntoView({behavior:"smooth"});
   }catch(e){ status(e.status===401?MSG_SESSAO:(e.msg||"Não consegui iniciar o atendimento."),"erro"); }
 }
-$("#btn-atend").addEventListener("click",()=>{ if(segundaVia) return fecharSegundaVia(); if(atend) abrirFinalizar(); else iniciar(); });
+$("#btn-atend").addEventListener("click",()=>{ if(segundaVia) return fecharSegundaVia(); if(atend) abrirFinalizar(); else iniciar(ficha?.abertaId||undefined); });
 /* ===== SEGUNDA VIA (22/10/2026) =====
    Abre os dados de uma consulta antiga (inclusive as importadas do iClinic, que têm a
    refração) no formulário, SEM atendimento: nada é salvo. Os documentos saem com a DATA
