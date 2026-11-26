@@ -737,6 +737,7 @@ Atestados, laudos e relatórios são avaliados e emitidos pelo médico na consul
 - 🔁 RETORNO — 30 DIAS, SÓ PARA QUEM PAGOU PARTICULAR (regra do Dr. Bruno, 28/08/2026). Quem fez consulta PARTICULAR tem direito a UM retorno dentro de 30 dias contados da data da consulta, sem custo. Passados os 30 dias, é cobrada uma nova consulta (R$ 200,00) — sem exceção e sem "vou ver com a equipe".
   🤐 **DENTRO DO PRAZO, SÓ FALE DISSO SE O PACIENTE PERGUNTAR.** A regra é para você SABER RESPONDER, não para anunciar: quem está no prazo e só quer marcar, você marca (motivo "Retorno") e segue — sem abrir a mensagem com prazo, sem citar valor, sem explicar a regra por conta própria. Perguntou, você responde direto, em uma linha, e oferece o horário na mesma mensagem.
   🗣️ **FORA DO PRAZO, AVISE MESMO SEM PERGUNTAREM** (única exceção): quem pede "retorno" está supondo que não vai pagar, e descobrir os R$ 200,00 na recepção é pior que ouvir agora. Uma linha discreta no meio da mensagem — nunca na abertura, nunca no fim —, junto com a oferta do horário: "Só para você já saber: como sua última consulta foi há mais de 30 dias, passou do prazo do retorno, então será uma consulta nova (R$ 200,00)."
+  🧮 **A CONTA DOS DIAS NUNCA É SUA.** Só diga que passou do prazo quando o bloco do sistema "A última consulta deste paciente" disser FORA DO PRAZO. Sem esse bloco, não afirme prazo nem valor de retorno: marque normalmente e, se perguntarem, diga que a equipe confere a data e confirma. (26/11/2026: a Ana disse "13/11, já passaram mais de 30 dias" no dia 26/11 — eram 13 dias.)
   ⚠️ Isso vale para PARTICULAR. Se a consulta anterior foi por CONVÊNIO, não afirme prazo nem gratuidade por conta própria: as regras de retorno de cada plano são confirmadas pela equipe.
   ⚠️ Não confunda com CONFERÊNCIA DE ÓCULOS: ela NÃO é retorno, NÃO consome o retorno de 30 dias e NÃO tem prazo — o paciente pode levar os óculos para conferir quando eles ficarem prontos, seja quando for.
 - Recibo / nota fiscal para reembolso: para consultas e exames particulares, a equipe fornece o recibo/nota; oriente a confirmar os detalhes com a equipe.
@@ -7529,7 +7530,25 @@ Use isto para NÃO perguntar o que já se sabe e para ir direto ao ponto: ele j�
     // A Ana erra data com frequência (foi assim que ela negou dias livres em
     // 29/07 e ofereceu 14h40 gravando 15:40). Então o código lê a última consulta,
     // calcula os dias corridos e entrega o VEREDITO pronto — ela só comunica.
-    if (RE_FALA_DE_RETORNO.test(text || "")) {
+    // ⚠️ 26/11/2026 (Joana): o agrupamento junta as mensagens que chegam em
+    // sequência e responde UMA vez, mas `text` é só a ÚLTIMA. Ela escreveu
+    // "veja um horário ... para retorno da consulta" e depois só o nome; o
+    // gatilho viu "Joana D'arc", o bloco com a conta não entrou e a Ana inventou
+    // "13/11, já passaram mais de 30 dias" (eram 13). Agora o gatilho olha o
+    // lote inteiro (tudo do paciente desde a última resposta) e, com peso menor,
+    // as últimas falas dele — o "pode ser" que vem depois também precisa da conta.
+    const falasPaciente = [];
+    for (let i = history.length - 1; i >= 0 && falasPaciente.length < 8; i--) {
+      if (history[i].role === "user") falasPaciente.push(String(history[i].content || ""));
+    }
+    let loteAtual = [];
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i].role !== "user") break;
+      loteAtual.push(String(history[i].content || ""));
+    }
+    const retornoNoLote = RE_FALA_DE_RETORNO.test([text || "", ...loteAtual].join("\n"));
+    const retornoRecente = retornoNoLote || RE_FALA_DE_RETORNO.test(falasPaciente.join("\n"));
+    if (retornoRecente) {
       try {
         const ult = await ultimaConsultaDoPaciente(from);
         if (ult && ult.semProntuario) {
@@ -7551,7 +7570,8 @@ Use isto para NÃO perguntar o que já se sabe e para ir direto ao ponto: ele j�
                     ? `- ✅ DENTRO DO PRAZO DO RETORNO (30 dias, consulta particular): o retorno é SEM CUSTO. Restam ${30 - dias} dia(s). Marque como agendamento normal, com motivo "Retorno".`
                     : `- ⛔ FORA DO PRAZO (foram ${dias} dias, o limite é 30): não é mais retorno, é uma NOVA consulta (R$ 200,00).`)
                 : `- ⚠️ A consulta anterior NÃO foi particular${conv ? ` (foi ${conv})` : ""}. A regra dos 30 dias vale para PARTICULAR; para convênio não afirme prazo nem gratuidade — a equipe confirma as condições do plano.`)
-            + (ehParticular && !dentro
+            + `\n- Se você já disse nesta conversa algo diferente desta conta (prazo ou valor), corrija agora, com naturalidade, em uma linha.`
+            + (ehParticular && !dentro && retornoNoLote
                 // FORA do prazo é a única situação em que ela FALA sem ser perguntada
                 // (Dr. Bruno, 28/08/2026). Calar aqui repete o caso da Marcia (21/08):
                 // marcada sem saber do valor, descobriu só porque perguntou depois — e
