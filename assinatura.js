@@ -344,25 +344,30 @@ function corpoAtestado(doc, d) {
   });
   doc.moveDown(1.5);
 }
-function corpoPedido(doc, d, exames, cid) {
+// Uma folha com um bloco por CID (Dr. Bruno, 26/11/2026, foto do modelo): "Solicito:"
+// + exames + "HD: diagnóstico (CID)", blocos separados por um traço. grupos = [{cid, exames}].
+function corpoPedido(doc, d, grupos) {
   const L = doc.page.margins.left, W = doc.page.width - L - doc.page.margins.right;
   tituloDoc(doc, "Solicitação de exames");
   blocoPaciente(doc, d.nome, [d.idade != null ? `${d.idade} anos` : "", d.convenio ? `Convênio: ${d.convenio}` : "", d.carteirinha ? `Carteirinha: ${d.carteirinha}` : ""]);
-  // um pedido por CID (18/11/2026): o CID da folha vem logo acima da lista
-  if (cid) { const nomeCid = d.cid_nomes && d.cid_nomes[cid]; doc.font("G8").fontSize(12).text("CID-10: ", L, doc.y, { continued: true }).font("G6").text(nomeCid ? `${cid} — ${nomeCid}` : cid); doc.moveDown(0.4); }
-  doc.font("G6").fontSize(12).text("Solicito:", L, doc.y);
-  doc.moveDown(0.4);
-  exames.forEach((e, i) => {
-    const y = doc.y;
-    // "-" = não se aplica (exame que não é de olho, ex.: densitometria): sem a coluna do olho.
-    const olho = d.olho === "-" ? "" : (d.olho || "Ambos os olhos");
-    doc.font("G8").fontSize(12).text(`${i + 1}. ${e}`, L + mm(3), y, { width: W - mm(olho ? 45 : 3) });
-    const yFim = doc.y;
-    if (olho) doc.font("G6").text(olho, L + W - mm(42), y, { width: mm(42), align: "right" });
-    doc.y = Math.max(yFim, doc.y);
-    const j = d.justificativas && d.justificativas[e];
-    if (j) doc.font("G6").fontSize(11).text(`Justificativa: ${j}`, L + mm(8), doc.y + 2, { width: W - mm(8) }).fontSize(12);
-    doc.moveDown(0.5);
+  // "-" = não se aplica (exame que não é de olho, ex.: densitometria): sem a coluna do olho.
+  const olho = d.olho === "-" ? "" : (d.olho || "Ambos os olhos");
+  grupos.forEach((g, gi) => {
+    if (gi > 0) { doc.moveDown(0.3); const y = doc.y; doc.moveTo(L, y).lineTo(L + W, y).lineWidth(0.8).strokeColor("#000").stroke(); doc.y = y + mm(5); }
+    doc.font("G8").fontSize(12).fillColor("#000").text("Solicito:", L, doc.y);
+    doc.moveDown(0.4);
+    g.exames.forEach((e, i) => {
+      const y = doc.y;
+      doc.font("G8").fontSize(12).text(`${i + 1}. ${e}`, L + mm(3), y, { width: W - mm(olho ? 45 : 3) });
+      const yFim = doc.y;
+      if (olho) doc.font("G6").text(olho, L + W - mm(42), y, { width: mm(42), align: "right" });
+      doc.y = Math.max(yFim, doc.y);
+      const j = d.justificativas && d.justificativas[e];
+      if (j) doc.font("G6").fontSize(10.5).text(`Justificativa: ${j}`, L + mm(8), doc.y + 2, { width: W - mm(8) }).fontSize(12);
+      doc.moveDown(0.35);
+    });
+    if (g.cid) { const nomeCid = d.cid_nomes && d.cid_nomes[g.cid]; doc.moveDown(0.2);
+      doc.font("G8").fontSize(12).text("HD: ", L, doc.y, { continued: true }).text(nomeCid ? `${String(nomeCid).toUpperCase()} (${g.cid})` : `CID ${g.cid}`); doc.moveDown(0.4); }
   });
   if (d.indicacao) { doc.moveDown(0.5); doc.font("G8").fontSize(11.5).text("Indicação clínica: ", L, doc.y, { continued: true }).font("G6").text(d.indicacao, { width: W }); }
 }
@@ -442,7 +447,7 @@ function abrirDoc(info, opcoes = {}) {
   return { doc, partes, fim };
 }
 
-// Um pedido (folha) por CID — d.cids = { exame: "H40.0" }. Sem d.cids, uma folha só, como antes.
+// Exames agrupados por CID — d.cids = { exame: "H40.0" }. Sem d.cids, um grupo só.
 function gruposPedido(d) {
   const g = [];
   for (const e of d.exames || []) { const c = (d.cids && d.cids[e]) || ""; let x = g.find(y => y.cid === c); if (!x) g.push(x = { cid: c, exames: [] }); x.exames.push(e); }
@@ -457,7 +462,8 @@ async function documentoAssinado(tipo, d, cert) {
   const paginas = [];   // [via, desenha]
   if (tipo === "colirios") (d.duas_vias ? ["1ª via · farmácia", "2ª via · paciente"] : [""]).forEach(via => paginas.push([via, () => { corpoColirios(doc, d); assinatura(doc, quando, false, "Assinada digitalmente"); }]));
   else if (tipo === "oculos") paginas.push([`Paciente: ${d.nome}`, () => { corpoOculos(doc, d); assinatura(doc, quando, false, "Assinada digitalmente"); }]);
-  else if (tipo === "pedido") gruposPedido(d).forEach(g => (d.separado ? g.exames.map(e => [e]) : [g.exames]).forEach(lista => paginas.push(["", () => { corpoPedido(doc, d, lista, g.cid); assinatura(doc, quando, true, "Assinado digitalmente"); }])));
+  else if (tipo === "pedido") (d.separado ? gruposPedido(d).flatMap(g => g.exames.map(e => [{ cid: g.cid, exames: [e] }])) : [gruposPedido(d)])
+    .forEach(gs => paginas.push(["", () => { corpoPedido(doc, d, gs); assinatura(doc, quando, true, "Assinado digitalmente"); }]));
   else if (tipo === "laudo") paginas.push(["", () => { corpoLaudo(doc, d); assinatura(doc, quando, true, "Assinado digitalmente"); imagensLaudo(doc, d.imagens); }]);
   else if (tipo === "laudo_oft") paginas.push(["", () => { corpoLaudoOft(doc, d); assinatura(doc, quando, true, "Assinado digitalmente"); }]);
   else if (tipo === "lentes") paginas.push(["", () => { corpoLentes(doc, d); assinatura(doc, quando, false, "Assinada digitalmente"); }]);

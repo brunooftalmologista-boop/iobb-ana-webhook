@@ -381,7 +381,7 @@ function desenhaJustPed(){
   $("#ped-just").innerHTML=exs.length?`<div style="margin-top:10px;font-size:13px;color:var(--muted)">CID e justificativa de cada exame (convênio pede; dá para editar)</div>`+exs.map(e=>{ const c=cidDoExamePed(e);
     return `<div class="campo" style="margin-top:6px"><div class="linha" style="gap:8px;align-items:center;flex-wrap:wrap"><label style="margin:0;flex:0 1 auto">${esc(e)}</label><select data-pcid="${esc(e)}" style="width:auto;flex:0 0 auto;padding:4px 8px">${opcoes(c)}</select></div><input data-pjust="${esc(e)}" value="${esc(pedEditadas[e]!=null?pedEditadas[e]:justAutoPed(e,mot))}" placeholder="Justificativa clínica"></div>`; }).join(""):"";
   const g=exs.length&&EXP.agrupaPorCid?EXP.agrupaPorCid(exs,Object.fromEntries(exs.map(e=>[e,cidDoExamePed(e)]))):[];
-  $("#ped-resumo").innerHTML=!g.length?"":g.length>1?`📄 Vai sair em <b>${g.length} pedidos</b>, um por CID: `+g.map(x=>`${x.cid?"CID "+esc(x.cid):"sem CID"} (${x.exames.length})`).join(" · "):`📄 Vai sair em <b>1 pedido</b>${g[0].cid?" — CID "+esc(g[0].cid):" — <b>sem CID</b>: marque o CID acima"}.`;
+  $("#ped-resumo").innerHTML=!g.length?"":g.length>1?`📄 Vai sair <b>numa folha só</b>, com ${g.length} blocos (um por CID, separados por um traço): `+g.map(x=>`${x.cid?"CID "+esc(x.cid):"sem CID"} (${x.exames.length})`).join(" · "):`📄 Vai sair em <b>1 pedido</b>${g[0].cid?" — CID "+esc(g[0].cid):" — <b>sem CID</b>: marque o CID acima"}.`;
 }
 $("#ped-just").addEventListener("change",e=>{ const s2=e.target.closest("[data-pcid]"); if(!s2) return; pedCidOv[s2.dataset.pcid]=s2.value; desenhaJustPed(); });
 function pedJusts(){ const o={}; $$("#ped-just [data-pjust]").forEach(i=>{ if(i.value.trim()) o[i.dataset.pjust]=i.value.trim(); }); return o; }
