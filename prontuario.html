@@ -628,6 +628,7 @@ mark.alt{background:none;color:inherit;font-weight:700;padding:0}
     <h3 id="gf-t">Finalizar atendimento</h3>
     <p style="margin:0;color:var(--muted)">Ao finalizar um atendimento, você não poderá alterá-lo novamente. Depois, só será possível <b>inserir informações</b>, com data e hora. Deseja prosseguir?</p>
     <label class="row" style="color:var(--ink)"><input type="checkbox" id="gf-copiar" style="width:auto"> Copiar o texto do atendimento (para relatório)</label>
+    <div id="gf-vazio" hidden style="background:var(--pri-soft);border:1px solid var(--pri);border-radius:8px;padding:10px 12px;font-size:14px">Nada foi escrito neste atendimento. Ao confirmar, ele é <b>descartado</b>: não fica data em branco no histórico.</div>
     <div id="gf-ind" hidden style="background:#fff3cd;border:1px solid #f0d58a;border-radius:8px;padding:10px 12px;font-size:14px"></div>
     <div class="status" id="gf-st"></div>
     <div class="pe"><button type="button" class="link" id="gf-voltar">← Voltar</button><button type="button" class="pri" id="gf-ok">Finalizar</button></div>
@@ -2516,6 +2517,8 @@ $("#repetir-ref").addEventListener("click",()=>{ const c=(ficha.consultas||[]).f
 // botão "Finalizar" desta gaveta e o clique caía no chat (21/10/2026 — "não
 // consigo finalizar", várias vezes no dia). Abrir a gaveta fecha o chat.
 function abrirFinalizar(){ try{ window.EquipeChat&&EquipeChat.fechar(); }catch(_){} $("#gf-st").textContent=""; $("#g-fim").hidden=false;
+  let vazio=false; try{ vazio=!String(textoFinal()||"").trim(); }catch(_){}
+  $("#gf-vazio").hidden=!vazio; $("#gf-ok").textContent=vazio?"Descartar":"Finalizar";
   const si=indPendente(), gi=$("#gf-ind"); gi.hidden=!si;
   if(si) gi.innerHTML=`⚠️ A conduta diz <b>“${esc(si.trecho)}”</b>, mas a indicação não foi registrada — sem ela, a Ana não retoma o paciente e ela não entra na lista de Indicações.<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="pri" id="gf-ind-ok">Registrar ${esc(si.proc)}${si.olho?" "+esc(si.olho):""}</button><button type="button" class="link" id="gf-ind-nao">Não é indicação</button></div>`;
   setTimeout(()=>{ try{ const c=quemCobre($("#gf-ok")); if(c) diag("finalizar_coberto",c); }catch(_){} },400); }
@@ -2537,13 +2540,13 @@ $("#gf-ok").addEventListener("click",async()=>{
   // caminho do sucesso, mas SEM apagar o rascunho local (não sabemos se o texto
   // gravado é o desta tela — o rascunho fica como cópia de segurança).
   const btnOk=$("#gf-ok"); if(btnOk.disabled) return; btnOk.disabled=true;
-  try{ let jaFinalizado=false;
-    try{ await api(`/api/prontuario/atendimento/${atend.id}/finalizar`,{method:"POST",body:JSON.stringify({dados:coletar(),texto:txt,duracao_seg:durAtual()})}); }
+  try{ let jaFinalizado=false, descartado=false;
+    try{ const r=await api(`/api/prontuario/atendimento/${atend.id}/finalizar`,{method:"POST",body:JSON.stringify({dados:coletar(),texto:txt,duracao_seg:durAtual()})}); descartado=!!(r&&r.descartado); }
     catch(e){ if(e.status===409&&/j[áa] foi finalizado/i.test(e.msg||"")) jaFinalizado=true; else throw e; }
     if(!jaFinalizado){ try{ localStorage.removeItem(chaveLocal(atend.id)); }catch(_){} }
     $("#g-fim").hidden=true; sujo=false; pararRelogio(); atend=null; consultaAtual=null; modoAtend(false);
     await abrirFicha(ficha.paciente.telefone,ficha.paciente.nome,true);
-    status(jaFinalizado?"Este atendimento já estava finalizado.":$("#gf-copiar").checked?"Atendimento finalizado. O texto foi copiado.":"Atendimento finalizado.","ok");
+    status(descartado?"Nada foi escrito — o atendimento foi descartado (não fica data em branco no histórico).":jaFinalizado?"Este atendimento já estava finalizado.":$("#gf-copiar").checked?"Atendimento finalizado. O texto foi copiado.":"Atendimento finalizado.","ok");
   }catch(e){ diag("finalizar_falhou",`status ${e.status||"?"}: ${e.msg||e.message||e}`); $("#gf-st").textContent=e.status===401?MSG_SESSAO:(e.msg||"Não consegui finalizar."); $("#gf-st").className="status erro"; }
   finally{ btnOk.disabled=false; }
 });

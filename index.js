@@ -11557,10 +11557,27 @@ app.post("/api/prontuario/atendimento/iniciar", requireMedico, async (req, res) 
 async function salvarAtendimento(req, res, finalizar) {
   try {
     const { dados, texto, duracao_seg } = req.body || {};
-    const { data: c, error } = await supabase.from("prontuario_consultas").select("id, finalizado_em, appointment_id").eq("id", req.params.cid).maybeSingle();
+    const { data: c, error } = await supabase.from("prontuario_consultas").select("id, finalizado_em, appointment_id, texto, adendos").eq("id", req.params.cid).maybeSingle();
     if (error) throw error;
     if (!c) return res.status(404).json({ error: "Atendimento não encontrado." });
     if (c.finalizado_em) return res.status(409).json({ error: "Este atendimento já foi finalizado. Use “Inserir informações” para acrescentar." });
+    // 🗑️ FINALIZAR SEM NADA ESCRITO = DESCARTAR (26/11/2026, pedido do Dr. Bruno).
+    // Ficava no histórico uma data sem texto — "confundiria no futuro, até o
+    // reengajamento". Em 25/11 ele finalizou três assim e escreveu "desconsiderar"
+    // em cada um. E havia um dano escondido: finalizar chama agendarLembreteRetorno,
+    // que, sem retorno no campo, APAGA o lembrete de reavaliação que a consulta de
+    // verdade tinha posto na fila; e marcava o agendamento como atendido.
+    // Só descarta quando não há conteúdo NENHUM: texto, adendo ou documento/exame.
+    const textoFinal = typeof texto === "string" ? texto : String(c.texto || "");
+    if (finalizar && !textoFinal.trim() && !(Array.isArray(c.adendos) && c.adendos.length)) {
+      const { count } = await supabase.from("prontuario_anexos").select("id", { count: "exact", head: true }).eq("consulta_id", c.id);
+      if (!count) {
+        const { error: eDel } = await supabase.from("prontuario_consultas").delete().eq("id", c.id).is("finalizado_em", null);
+        if (eDel) throw eDel;
+        console.log(`[Prontuário] Atendimento ${c.id} finalizado sem nada escrito — descartado (não fica data em branco).`);
+        return res.json({ ok: true, descartado: true });
+      }
+    }
     const upd = { updated_at: new Date().toISOString() };
     if (dados && typeof dados === "object") upd.dados = dados;
     if (typeof texto === "string") upd.texto = texto.slice(0, 30000);
@@ -11576,7 +11593,10 @@ async function salvarAtendimento(req, res, finalizar) {
       await supabase.from("appointments").update({ compareceu: true, atendido_em: agora, atendido_por: "Dr. Bruno (prontuário)" })
         .eq("id", c.appointment_id).is("atendido_em", null);
     }
-    if (finalizar) await agendarLembreteRetorno(salvo).catch(e => console.error("[Retorno] Não consegui pôr na fila (a consulta foi salva):", e.message));
+    // Sem texto (só documento/exame ou nota) não é consulta: não mexe no lembrete
+    // de reavaliação — sem retorno no campo, agendarLembreteRetorno APAGARIA o
+    // lembrete que a consulta de verdade pôs na fila (26/11/2026).
+    if (finalizar && String(salvo?.texto || "").trim()) await agendarLembreteRetorno(salvo).catch(e => console.error("[Retorno] Não consegui pôr na fila (a consulta foi salva):", e.message));
     res.json({ ok: true, consulta: salvo });
   } catch (e) {
     console.error("[Prontuário] salvar atendimento falhou:", e.message);
@@ -15259,9 +15279,31 @@ async function montarAvisoProntAbertos() {
     : "";
   return `🩺 *Prontuário sem finalizar — hoje*\n\nFicaram *${doDia.length}* atendimento(s) aberto(s):\n${linhas.join("\n")}${resto}\n\nNa agenda (login Dr. Bruno) eles aparecem com ⚠️; a faixa amarela no alto lista todos com o link.`;
 }
+// Atendimento aberto e nunca escrito, de dia anterior: sai sozinho (26/11/2026).
+// Mesmas condições do descarte manual — sem texto, adendo, documento ou exame.
+// Os de HOJE ficam (podem estar em atendimento agora).
+async function limparAtendimentosVazios() {
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: TZ_BR });
+  const d0 = new Date(`${hoje}T00:00:00-03:00`).toISOString();
+  const { data, error } = await supabase.from("prontuario_consultas")
+    .select("id, texto, adendos, importado:dados->>importado").is("finalizado_em", null).lt("data_consulta", d0).limit(200);
+  if (error) throw error;
+  const vazios = (data || []).filter(c => String(c.importado) !== "true" && !String(c.texto || "").trim() && !(Array.isArray(c.adendos) && c.adendos.length));
+  let n = 0;
+  for (const c of vazios) {
+    const { count } = await supabase.from("prontuario_anexos").select("id", { count: "exact", head: true }).eq("consulta_id", c.id);
+    if (count) continue;
+    const { error: e2 } = await supabase.from("prontuario_consultas").delete().eq("id", c.id).is("finalizado_em", null).or("texto.is.null,texto.eq.");
+    if (!e2) n++;
+  }
+  if (n) console.log(`[Prontuário] ${n} atendimento(s) aberto(s) sem nada escrito, de dias anteriores, descartado(s).`);
+}
 function startAvisoProntAbertos() {
+  let ultimaLimpeza = "";
   const check = async () => {
     try {
+      const diaLimpeza = new Date().toLocaleDateString("en-CA", { timeZone: TZ_BR });
+      if (ultimaLimpeza !== diaLimpeza) { ultimaLimpeza = diaLimpeza; await limparAtendimentosVazios().catch(e => console.error("[Prontuário] limpeza de vazios:", e.message)); }
       const hora = await horaProntAbertos();
       if (hora === null) return;
       const nowBr = new Date(new Date().toLocaleString("en-US", { timeZone: TZ_BR }));
