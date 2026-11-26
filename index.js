@@ -4446,6 +4446,71 @@ async function processarCarteirinhaDaAna({ registro, from, conversationId }) {
 // gravar o novo, relê a agenda e vê se a antiga saiu.
 const RE_ANUNCIOU_REMARCACAO = /\bremarcad[ao]\b|\bremarquei\b|\bremarcamos\b/i;
 const RE_PEDIU_MEXER_NA_CONSULTA = /(desmar[cq]|cancel|remar[cq]|adiar|antecip|imprevisto|outro dia|outra data|outro hor[aá]rio|mais cedo|mais tarde|pr[oó]xima semana|semana que vem|mudar|trocar|desist|esquec|deixa\s+(pra|para)\s+l|n[aã]o\s+(vou|posso|poderei|consigo|conseguirei|irei|quero|vai\s+dar|d[aá]))/i;
+// 🛑 REMARCAÇÃO EXIGE PEDIDO DO PACIENTE (26/11/2026 — caso Teresa Mollon).
+// Ela colou na conversa mensagens de OUTRAS clínicas ("a doutora Fernanda Fayad
+// não faz mais parte do nosso corpo clínico"); a Ana respondeu re-emitindo a
+// remarcação da manhã ("hoje, 11h20") — [CANCELAR] do retorno que a secretária
+// tinha marcado em 02/12 + [AGENDAR] num "hoje" que já era outro dia. Primeiro
+// virou sexta 27/11; no dia seguinte, outro colado, e o cartão disse "hoje,
+// 26/11, Taguatinga". Ela não tinha pedido nada.
+// A remarcação só era protegida contra cortesia; o [CANCELAR] sozinho já exige
+// pedido (Thalma/Ricardo, 29-30/09). Agora a remarcação também, com três provas
+// — basta uma:
+//   (1) PEDIDO: fala do paciente com forma de pedido, MAIS NOVA que a consulta
+//       que vai sair (pedido já atendido não autoriza mexer de novo);
+//   (2) OFERTA ACEITA: uma das 3 últimas mensagens da Ana, também mais nova que
+//       a consulta-alvo, ofereceu exatamente esse horário (hora + data; ou hora
+//       sem data nenhuma, como "remarcar para as 14h20?");
+//   (3) O PACIENTE DISSE O HORÁRIO NOVO neste lote ("Não, às 12:00 h").
+// Rodada contra as 86 remarcações da Ana em 60 dias: barra 11 — 9 que ninguém
+// pediu (7 depois de "obrigada"/"tudo certo"/"isso", Helmer e Teresa) e 2 trocas
+// 17h00↔17h20 entre consultas da mesma família (inofensivo: as duas ficam).
+// Nenhum pedido de verdade barrado.
+const RE_PEDIU_REMARCAR = new RegExp(`(reagend|s[óo]\\s+(pode|poder[áa]|posso|consigo|consegue|d[áa]))|${RE_PEDIU_MEXER_NA_CONSULTA.source}`, "i");
+function horasEscritas(ini) {
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: TZ_BR, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(ini);
+  const h = Number(p.find(x => x.type === "hour").value), m = Number(p.find(x => x.type === "minute").value);
+  const mm = String(m).padStart(2, "0"), hh = String(h).padStart(2, "0");
+  return [`${h}h${mm}`, `${hh}h${mm}`, `${h}:${mm}`, `${hh}:${mm}`, ...(m === 0 ? [`${h}h`, `${hh}h`, `${h} h`] : [])];
+}
+const temTermo = (texto, termo) => new RegExp(`(?<!\\d)${termo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d)`, "i").test(String(texto || ""));
+function ofereceuEsteHorario(texto, ini, instanteMsg) {
+  const t = String(texto || "");
+  if (!horasEscritas(ini).some(h => temTermo(t, h))) return false;
+  const ymd = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: TZ_BR });
+  const [, mo, d] = ymd(ini).split("-");
+  const citaData = /\d{1,2}\/\d{1,2}|\bhoje\b|\bamanh[ãa]\b/i.test(t);
+  if (!citaData) return true;   // "remarcar para as 14h20?" — mesmo dia, sem data
+  if (temTermo(t, `${d}/${mo}`) || temTermo(t, `${Number(d)}/${mo}`)) return true;
+  const dia = ymd(instanteMsg), amanha = ymd(instanteMsg + 864e5);
+  return (/\bhoje\b/i.test(t) && ymd(ini) === dia) || (/\bamanh[ãa]\b/i.test(t) && ymd(ini) === amanha);
+}
+// Devolve null (pode remarcar) ou { alvo } (a consulta que ficaria, sem pedido).
+async function remarcacaoSemPedido({ agRegistros, cancRegistros, conversationId, from, text, history }) {
+  const alvosIso = new Set(cancRegistros.map(r => inicioDoBloco(r.inicio)).filter(d => !isNaN(d.getTime())).map(d => d.toISOString()));
+  const { data: ativas, error } = await supabase.from("appointments").select("id, inicio, unidade, created_at")
+    .in("paciente_telefone", fonesBR(from)).in("status", ["reservado", "confirmado"]).gte("inicio", new Date().toISOString());
+  if (error) throw error;
+  const alvos = (ativas || []).filter(a => alvosIso.has(new Date(a.inicio).toISOString()));
+  if (!alvos.length) return null;                     // nada a cancelar: segue o fluxo antigo
+  const criadoAlvo = Math.max(...alvos.map(a => new Date(a.created_at).getTime()));
+  const { data: msgs } = await supabase.from("messages").select("role, content, timestamp")
+    .eq("conversation_id", conversationId).order("timestamp", { ascending: false }).limit(20);
+  const lista = (msgs || []).map(m => ({ ...m, t: instanteDaMensagem(m.timestamp) }));
+  // (1) pedido mais novo que a consulta que sairia (ou no texto deste turno)
+  if (RE_PEDIU_REMARCAR.test(String(text || ""))) return null;
+  if (lista.some(m => m.role === "user" && m.t > criadoAlvo && RE_PEDIU_REMARCAR.test(String(m.content || "")))) return null;
+  // (2) oferta da Ana aceita
+  const inis = agRegistros.map(r => inicioDoBloco(r.inicio)).filter(d => !isNaN(d.getTime()));
+  const anas = lista.filter(m => m.role === "assistant").slice(0, 3);
+  if (inis.every(ini => anas.some(m => m.t > criadoAlvo && ofereceuEsteHorario(m.content, ini, m.t)))) return null;
+  // (3) o paciente escreveu o horário novo neste lote
+  const lote = [];
+  for (let i = (history || []).length - 1; i >= 0 && history[i].role === "user"; i--) lote.push(String(history[i].content || ""));
+  lote.push(String(text || ""));
+  if (inis.every(ini => horasEscritas(ini).some(h => lote.some(f => temTermo(f, h))))) return null;
+  return { alvo: alvos.sort((a, b) => new Date(a.inicio) - new Date(b.inicio))[0] };
+}
 // Exame × consulta são dois serviços; duas consultas/avaliações são uma visita só.
 function mesmoServicoDaAgenda(a, b) {
   const norm = (x) => String(x || "Consulta").trim().toLowerCase()
@@ -8542,6 +8607,27 @@ Não confirme esse horário e não o repita como se estivesse livre. Diga em UMA
             { conversationId: conversation.id, telefone: from }).catch(() => {});
         }
       } catch (e) { console.error("[Agendar] Hora pela prosa antes do cartão falhou (segue com o token):", e.message); }
+    }
+    // 🛑 Remarcação sem pedido do paciente: não mexe na agenda (ver remarcacaoSemPedido).
+    if (ag.registros.length && canc.registros.length) {
+      try {
+        const barrar = await remarcacaoSemPedido({ agRegistros: ag.registros, cancRegistros: canc.registros,
+          conversationId: conversation.id, from, text, history });
+        if (barrar) {
+          const a = barrar.alvo;
+          const novos = ag.registros.map(r => `${r.unidade || "?"} ${r.inicio || "?"}`).join("; ");
+          const quando = `${new Date(a.inicio).toLocaleDateString("pt-BR", { timeZone: TZ_BR, weekday: "long", day: "2-digit", month: "2-digit" })}, às ${fmtHoraBR(a.inicio).replace(":", "h")}`;
+          console.warn(`[Remarcar] BLOQUEADO — remarcação sem pedido do paciente (novo: ${novos}; fica: ${a.inicio} ${a.unidade}).`);
+          await registrarErro("remarcar_sem_pedido",
+            `bloco descartado: novo ${novos} | fica ${a.unidade} ${a.inicio} | resposta: ${String(reply).slice(0, 160)}`,
+            { conversationId: conversation.id, telefone: from }).catch(() => {});
+          ag.registros = []; canc.registros = [];
+          // A prosa anunciava a remarcação que não aconteceu: no lugar dela vai a
+          // verdade, montada pelo código — a consulta que continua valendo.
+          reply = `Só para confirmar: sua consulta continua marcada para *${quando}*, no ${unidadeParaPaciente(a.unidade)}, com o Dr. Bruno Borges. Se precisar trocar o horário, é só me dizer.`;
+          await marcarPendenciaEquipe(conversation.id, "action").catch(() => {});
+        }
+      } catch (e) { console.error("[Remarcar] Conferência de pedido falhou (segue o fluxo antigo):", e.message); }
     }
     const registrosDoCartao = canc.registros.length ? ag.registros
       : ag.registros.filter(r => !(meusAgendamentos || []).some(a => a.status !== "cancelado" && primNome(a.paciente_nome) && primNome(a.paciente_nome) === primNome(r.nome)));
