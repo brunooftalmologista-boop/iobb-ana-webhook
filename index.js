@@ -676,6 +676,7 @@ Regras do bloco:
 - REMARCAÇÃO = desmarcar + marcar: na MESMA mensagem, coloque o [CANCELAR] do horário ANTIGO e o [AGENDAR] do NOVO horário (que o paciente acabou de confirmar). O sistema marca o novo e só então cancela o antigo.
 - Só cancele agendamentos marcados como "você PODE cancelar/remarcar este". Nunca emita [CANCELAR] para um agendamento "alteração só pela equipe" (nesses casos, oriente o telefone (61) 3033-6605 ou o WhatsApp da equipe (61) 99299-7639).
 - NUNCA mencione, cite ou explique esse bloco ao paciente — ele é removido automaticamente antes do envio.
+- Depois de CANCELAR (sem marcar outro horário), não há mais consulta: NUNCA se despeça com "Até lá!", "Até terça!" ou "Até a consulta" — não existe "lá". Despeça-se com "Fico à disposição!" ou "Quando quiser remarcar, é só me chamar." (Dr. Bruno, 29/11/2026)
 
 ### Registro da carteirinha [CARTEIRINHA] (INVISÍVEL ao paciente)
 Quando você tiver os dados da carteirinha de um paciente de CONVÊNIO — porque LEU a foto do cartão OU porque o paciente DIGITOU o número — anexe ao FINAL da mensagem, exatamente:
@@ -4535,6 +4536,64 @@ function sobrouDaRemarcacao(registro, antes, ativas, agoraMs = Date.now()) {
   return sobrou.length === tinha.length ? sobrou : [];
 }
 
+// ===== [CANCELAR] COM A HORA ERRADA (Dr. Bruno, 29/11/2026 — caso Abnor) =====
+// Ele pediu para cancelar a consulta de terça 01/12 às 14h00; a Ana perguntou
+// "confirma… às 14h00?", ele disse "Sim. Por favor!" e ela respondeu "Cancelado"
+// — mas o bloco saiu com inicio 17:20Z (14h20), não o token [inicio:…17:00Z] que
+// estava na lista dela. A busca é pelo horário EXATO: não achou nada, caiu no
+// "provavelmente já tratado" (sem log, sem aviso) e a consulta seguiu confirmada,
+// com o paciente certo de que estava desmarcada. A trava "prometeu e não
+// cancelou" não pega: o bloco EXISTIA, só apontava para o horário errado.
+// Conserto: quando o horário exato não existe, e só ali —
+//  • se há registro (cancelado) NAQUELE horário exato → já foi tratado, como antes;
+//  • se o telefone tem UMA única consulta ativa no MESMO DIA do bloco (e mesma
+//    unidade, se o bloco disser), criada antes deste turno, e o paciente pediu para
+//    mexer na consulta DEPOIS de ela ser criada → é essa; cancela e registra;
+//  • qualquer outra coisa → não cancela nada, registra cancelar_nao_achou e avisa a
+//    equipe (a Ana pode ter dito "cancelado" ao paciente).
+async function cancelarPorHoraAproximada({ ini, unidade, from, conversationId }) {
+  try {
+    const fones = fonesBR(from);
+    const { data: exatos } = await supabase.from("appointments").select("id")
+      .in("paciente_telefone", fones).eq("inicio", ini.toISOString()).limit(1);
+    if ((exatos || []).length) return null;             // existiu e já não está ativo: já tratado
+    const { data: ativas } = await supabase.from("appointments")
+      .select("id, unidade, inicio, created_at, paciente_nome")
+      .in("paciente_telefone", fones).in("status", ["reservado", "confirmado"])
+      .gte("inicio", new Date().toISOString());
+    if (!(ativas || []).length) return null;            // nada ativo: nada a cancelar
+    const dia = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: TZ_BR });
+    const recente = Date.now() - 10 * 60 * 1000;         // marcada neste mesmo turno (remarcação) fica fora
+    const cands = ativas.filter(a => dia(a.inicio) === dia(ini) && (!unidade || a.unidade === unidade)
+      && new Date(a.created_at).getTime() < recente);
+    const quem = `bloco ${fmtDataHoraBR(ini.toISOString())}${unidade ? " " + unidade : ""}`;
+    const avisar = async (motivo) => {
+      await registrarErro("cancelar_nao_achou", `${quem} | ${motivo} | ativas: ${ativas.map(a => `${fmtDataHoraBR(a.inicio)} ${a.unidade}`).join("; ")}`,
+        { conversationId, telefone: from }).catch(() => {});
+      notificarClinica(`⚠️ *A Ana tentou desmarcar uma consulta que não existe naquele horário*\n📱 ${from}\n🕐 Pedido da Ana: ${fmtDataHoraBR(ini.toISOString())}${unidade ? " · " + unidade : ""}\n📅 Consultas ativas: ${ativas.map(a => `${fmtDataHoraBR(a.inicio)} ${a.unidade}`).join("; ")}\n\nNada foi desmarcado. Ela pode ter dito ao paciente que cancelou — confirmem com ele.`)
+        .catch(e => console.error("[Cancelar] Falha ao avisar a clínica:", e.message));
+      return { ok: false };
+    };
+    if (cands.length !== 1) return await avisar(cands.length ? "mais de uma consulta no dia" : "nenhuma consulta no mesmo dia");
+    const alvo = cands[0];
+    let pediu = false;
+    if (conversationId) {
+      const { data: falas } = await supabase.from("messages").select("content, timestamp")
+        .eq("conversation_id", conversationId).eq("role", "user")
+        .order("timestamp", { ascending: false }).limit(15);
+      const criada = new Date(alvo.created_at).getTime();
+      pediu = (falas || []).some(m => RE_PEDIU_MEXER_NA_CONSULTA.test(String(m.content || "")) && instanteDaMensagem(m.timestamp) > criada);
+    }
+    if (!pediu) return await avisar("sem pedido do paciente mais novo que a consulta");
+    await cancelarAgendamento(alvo.id);
+    await espelharParaSecretaria("[Cancelado pela Ana]",
+      `❌ *CANCELAMENTO (via Ana)*\n👤 ${alvo.paciente_nome || from}\n📱 ${from}\n📍 ${alvo.unidade}\n🕐 ${fmtDataHoraBR(alvo.inicio)}`);
+    await registrarErro("cancelar_hora_corrigida", `${quem} → cancelada a de ${fmtDataHoraBR(alvo.inicio)} ${alvo.unidade} (única do dia)`,
+      { conversationId, telefone: from }).catch(() => {});
+    console.log(`[Cancelar] ✅ Hora do bloco não batia; cancelada a única do dia: ${alvo.unidade} ${fmtDataHoraBR(alvo.inicio)}.`);
+    return { ok: true, corrigido: true };
+  } catch (e) { console.error("[Cancelar] Hora aproximada — exceção:", e.message); return null; }
+}
 async function processarCancelarDaAna({ registro, from, conversationId }) {
   try {
     // A Ana às vezes copia o formato do EXEMPLO do prompt e manda o valor entre
@@ -4566,6 +4625,8 @@ async function processarCancelarDaAna({ registro, from, conversationId }) {
     const alvo = (achados || []).find(a => (!unidade || a.unidade === unidade))
               || (achados || [])[0];
     if (!alvo) {
+      const aprox = await cancelarPorHoraAproximada({ ini, unidade, from, conversationId });
+      if (aprox) return aprox;
       // Nada ATIVO nesse horário — provavelmente já cancelado (ex.: a remarcação via
       // [AGENDAR] já cancelou o antigo). Não alarma a equipe.
       console.log(`[Cancelar] Nada ativo em ${ini.toISOString()} p/ ${maskFone(from)} — provavelmente já tratado.`);
@@ -9142,7 +9203,7 @@ app.use("/api", (req, _res, next) => {
 const ERROS_ACAO = new Set([
   "anunciou_sem_agendar", "agendar_bloco_invalido", "agendar_sem_nome",
   "agendar_em_vaga_ocupada", "agendar_hora_divergente", "ofereceu_vaga_inexistente",
-  "mensagem_sem_resposta", "sem_resposta_equipe", "prometeu_cancelar_sem_bloco",
+  "mensagem_sem_resposta", "sem_resposta_equipe", "prometeu_cancelar_sem_bloco", "cancelar_nao_achou",
   "prometeu_recado_sem_bloco", "ficha_incompleta_persistiu", "reescrita_ainda_errada",
   "unidade_nao_abre_hoje", "unidade_dia_contradiz", "agendou_com_ficha_incompleta",
   "ficha_contexto_falhou", "envio_falhou",
@@ -9150,7 +9211,7 @@ const ERROS_ACAO = new Set([
 const ERROS_RESOLVIDOS = new Set([
   "dia_semana_corrigido", "dia_de_hoje_corrigido", "unidade_data_corrigida",
   "unidade_exame_corrigida", "ficha_duplicada_removida", "agendar_nome_recuperado",
-  "agendar_hora_corrigida", "bairro_trocado", "convenio_inventado",
+  "agendar_hora_corrigida", "bairro_trocado", "convenio_inventado", "cancelar_hora_corrigida",
 ]);
 // Nome legível: quem lê isto é a secretária no balcão, não quem escreveu a trava.
 const ERRO_ROTULO = {
@@ -9163,6 +9224,8 @@ const ERRO_ROTULO = {
   mensagem_sem_resposta: "Paciente ficou sem resposta",
   sem_resposta_equipe: "Conversa parada com a equipe",
   prometeu_cancelar_sem_bloco: "Disse que cancelou e não cancelou",
+  cancelar_nao_achou: "Tentou desmarcar consulta que não existe naquele horário",
+  cancelar_hora_corrigida: "Desmarcou com a hora errada (corrigido: era a única do dia)",
   prometeu_recado_sem_bloco: "Prometeu recado que ninguém recebeu",
   ficha_incompleta_persistiu: "Agendou com a ficha incompleta",
   agendou_com_ficha_incompleta: "Agendou com a ficha incompleta",
