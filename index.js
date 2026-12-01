@@ -14820,7 +14820,15 @@ function blocoDiasFechados(fechados) {
   const linhas = grupos.map(g => {
     if (g.length < 3) return g.map(ymd => { const uni = unidadeDoDia(dt(ymd)); return `- ${rot(ymd)}${uni ? ` (seria dia de ${uni})` : ""} → FECHADO, sem atendimento em nenhuma unidade`; }).join("\n");
     let volta = proxUtil(g[g.length - 1]); while (fechados.has(volta)) volta = proxUtil(volta);
-    return `- de ${rot(g[0])} a ${rot(g[g.length - 1])} → RECESSO, a clínica NÃO atende em nenhuma unidade nesse período (${g.length} dias úteis). O Dr. Bruno volta a atender em **${rot(volta)}**.`;
+    // Aviso SEM esperar a pergunta (Dr. Bruno, 01/12/2026: "os dois"): perto do recesso e
+    // quando a oferta pula o recesso. Datas calculadas aqui.
+    let ultimo = ymdDe(new Date(dt(g[0]).getTime() - 86400000));
+    while ([0, 6].includes(dt(ultimo).getUTCDay()) || fechados.has(ultimo)) ultimo = ymdDe(new Date(dt(ultimo).getTime() - 86400000));
+    const desde = ymdDe(new Date(dt(ultimo).getTime() - 8 * 86400000));
+    const dm = (ymd) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+    const frase = `Lembrando que de ${dm(g[0])} a ${dm(g[g.length - 1])} estaremos em recesso; o Dr. Bruno volta a atender em ${dm(volta)}.`;
+    return `- de ${rot(g[0])} a ${rot(g[g.length - 1])} → RECESSO, a clínica NÃO atende em nenhuma unidade nesse período (${g.length} dias úteis). O Dr. Bruno volta a atender em **${rot(volta)}**.`
+      + `\n  📣 AVISE DO RECESSO SEM ESPERAR A PERGUNTA, em UMA linha no fim da mensagem, só nestes dois casos: (1) o horário que você OFERECE ou CONFIRMA cai entre ${dm(desde)} e ${dm(ultimo)} (os últimos dias antes do recesso) — acrescente: "${frase}"; (2) o horário que você oferece é DEPOIS do recesso e o paciente não pediu uma data específica (quer "o mais cedo possível", "semana que vem", "daqui a uns 15 dias") — explique o pulo: "Entre ${dm(g[0])} e ${dm(g[g.length - 1])} estaremos em recesso, por isso o próximo horário é esse." Fora desses dois casos NÃO fale do recesso, e no máximo UMA vez por conversa (se já avisou nesta conversa, não repita).`;
   });
   return `\n\n🚫 DIAS FECHADOS (feriado, recesso ou bloqueio da agenda — a clínica NÃO atende):\n${linhas.join("\n")}\nNesses dias NÃO existe horário nenhum. Não ofereça, não os chame de "próximo dia útil" e não deduza pela regra do dia da semana ("segunda é dia de Conjunto"). Se o paciente pedir um desses dias, diga que nesse dia não teremos atendimento e ofereça o dia de atendimento mais próximo que esteja na lista de horários. Num RECESSO, se o paciente quiser algo dentro do período, diga com naturalidade que o Dr. Bruno estará em recesso e volta a atender na data acima; ofereça o último dia antes ou o primeiro depois que estejam na lista. Se a data de volta ainda não estiver na sua lista, siga a regra do \"ATÉ ONDE VOCÊ ENXERGA\" (o pedido vai para a equipe) — nunca diga que a agenda \"ainda não abriu\".`;
 }
