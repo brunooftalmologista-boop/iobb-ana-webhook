@@ -1325,7 +1325,26 @@ const PAINEL_HORIZONTE_DIAS = (() => {
   return (v != null && v !== "" && Number.isFinite(n) && n >= 1 && n <= 120) ? n : 60;
 })();
 function invalidarCacheSlots() { cacheSlots.clear(); }
-async function fetchSlotsDB(unidadePref, dias = 14) {
+// Recesso (01/12/2026): a lista da Ana enxerga 14 dias. Com 21/12–01/01 fechados, de
+// 18/12 em diante esses 14 dias cairiam quase inteiros no recesso e a lista sairia
+// vazia ("não tenho horário") com 04/01 logo depois. Dia FECHADO não ocupa espaço na
+// lista (não tem vaga) — então ele não conta para o horizonte: a janela da Ana anda
+// um dia a mais para cada dia fechado dentro dela. O painel passa o próprio horizonte.
+async function horizonteAna(base = 14) {
+  try {
+    const fechados = await diasFechados(base + 40);
+    let dias = base;
+    for (let i = 0; i < 4; i++) {
+      const ate = new Date(Date.now() + dias * 86400000).toLocaleDateString("en-CA", { timeZone: TZ_BR });
+      const n = [...fechados].filter(ymd => ymd <= ate).length;
+      if (base + n === dias) break;
+      dias = base + n;
+    }
+    return Math.min(dias, base + 30);
+  } catch (_) { return base; }
+}
+async function fetchSlotsDB(unidadePref, dias) {
+  if (dias == null) dias = await horizonteAna(14);
   // O horizonte entra na CHAVE do cache: sem isso, a lista de 60 dias do painel
   // seria servida à Ana (e vice-versa) dentro da janela de 10s.
   const chave = `${unidadePref || ""}|${dias}`;
@@ -7912,7 +7931,7 @@ Se a imagem ou o PDF estiver ilegível (ou protegido por senha), peça em uma fr
         ? `\n⛔ ATÉ ONDE VOCÊ ENXERGA: esta lista vai só até **${ultimoSlot.dia}**. Sobre datas DEPOIS dessa você NÃO TEM INFORMAÇÃO — e não ter informação NÃO É a mesma coisa que não ter vaga. É TERMINANTEMENTE PROIBIDO dizer "não tenho disponibilidade", "não temos vaga" ou "a agenda está cheia" para uma data além de ${ultimoSlot.dia}. O que você faz nesse caso: diga, com naturalidade, que a SUA agenda só enxerga até ${ultimoSlot.dia} e que marcação com essa antecedência quem faz é a equipe — e que você já vai passar o pedido para eles entrarem em contato. 🚫 NUNCA diga "a agenda ainda não está aberta" (regra do Dr. Bruno, 24/09/2026): isso é uma afirmação sobre a CLÍNICA, e é falsa — a agenda existe e está aberta; você é que não alcança aquela data. Pior: convida o paciente a perguntar "e quando abre?", que você não tem como responder, e faz quem tem data marcada (viagem, férias, cirurgia) achar que precisa ligar de novo depois. Fale do SEU limite, não do limite da clínica. Emita [PREAGENDAMENTO] com a data/período que o paciente pediu. Se ele aceitar algo mais próximo, ofereça um horário DA LISTA.`
         : "";
       // Dias fechados (feriado/bloqueio) ditos com todas as letras — ver blocoDiasFechados.
-      const fechadosTxt = blocoDiasFechados(await diasFechados(20));
+      const fechadosTxt = blocoDiasFechados(await diasFechados(45));
       if (slotsOferta === null) {
         dynEstavel += `\n\n### Agenda temporariamente indisponível\nNão foi possível consultar a agenda agora. NÃO invente horários e NÃO diga que não há vagas. Colete a preferência (unidade + período manhã/tarde) e os dados, registre o [PREAGENDAMENTO] e explique que a equipe confirma o horário exato assim que retornar.`;
       } else if (slotsOferta.length > 0) {
@@ -8147,7 +8166,7 @@ Não confirme esse horário e não o repita como se estivesse livre. Diga em UMA
       const ofertaFalsa = etapaDeOferta ? ofertaInexistente(reply, slotsVigentes, meusAgendamentos) : null;
       // Ofereceu dia FECHADO (feriado/bloqueio) — com ou sem horário. Ver citouDiaFechado.
       let fechadosAg = new Set();
-      if (/\d{1,2}\/\d{1,2}(?!\/?\d)/.test(String(reply || ""))) fechadosAg = await diasFechados(20);
+      if (/\d{1,2}\/\d{1,2}(?!\/?\d)/.test(String(reply || ""))) fechadosAg = await diasFechados(45);
       const diaFechado = citouDiaFechado(reply, fechadosAg, meusAgendamentos);
       // Pediu a ficha em conta-gotas (um dado por mensagem).
       const agendouOcupado = etapaDeOferta ? null : agendarEmVagaOcupada(reply, slotsVigentes, meusAgendamentos);
@@ -14785,15 +14804,25 @@ async function diasFechados(diasAFrente = 9) {
 // E a trava de vaga inexistente pegou "02/11 às 14h00", mas mandou reescrever
 // dizendo "o dia está completo" — a reescrita escolheu 14h20 no MESMO dia, e o
 // recheque da reescrita não olhava vaga inexistente. Saiu.
+// Recesso (Dr. Bruno, 01/12/2026: "vou atender até 18/12 e volto dia 04/01"): dez dias
+// fechados viravam dez linhas soltas, e só os dos próximos 20 dias — quem perguntasse
+// hoje por 28/12 caía no "não tenho informação". Agora a janela é de 45 dias e dias
+// fechados seguidos (o fim de semana no meio não quebra a sequência) viram UM período,
+// com o dia em que a clínica volta a atender calculado aqui, nunca deduzido por ela.
 function blocoDiasFechados(fechados) {
   if (!fechados || !fechados.size) return "";
-  const linhas = [...fechados].sort().map(ymd => {
-    const d = new Date(`${ymd}T12:00:00-03:00`);
-    const uni = unidadeDoDia(d);
-    const rot = d.toLocaleDateString("pt-BR", { timeZone: TZ_BR, weekday: "long", day: "2-digit", month: "2-digit" });
-    return `- ${rot}${uni ? ` (seria dia de ${uni})` : ""} → FECHADO, sem atendimento em nenhuma unidade`;
+  const dt = (ymd) => new Date(`${ymd}T12:00:00-03:00`);
+  const ymdDe = (d) => d.toLocaleDateString("en-CA", { timeZone: TZ_BR });
+  const rot = (ymd) => dt(ymd).toLocaleDateString("pt-BR", { timeZone: TZ_BR, weekday: "long", day: "2-digit", month: "2-digit" });
+  const proxUtil = (ymd) => { let d = dt(ymd); do { d = new Date(d.getTime() + 86400000); } while ([0, 6].includes(d.getUTCDay())); return ymdDe(d); };
+  const ord = [...fechados].sort(), grupos = [];
+  for (const ymd of ord) { const g = grupos[grupos.length - 1]; if (g && proxUtil(g[g.length - 1]) === ymd) g.push(ymd); else grupos.push([ymd]); }
+  const linhas = grupos.map(g => {
+    if (g.length < 3) return g.map(ymd => { const uni = unidadeDoDia(dt(ymd)); return `- ${rot(ymd)}${uni ? ` (seria dia de ${uni})` : ""} → FECHADO, sem atendimento em nenhuma unidade`; }).join("\n");
+    let volta = proxUtil(g[g.length - 1]); while (fechados.has(volta)) volta = proxUtil(volta);
+    return `- de ${rot(g[0])} a ${rot(g[g.length - 1])} → RECESSO, a clínica NÃO atende em nenhuma unidade nesse período (${g.length} dias úteis). O Dr. Bruno volta a atender em **${rot(volta)}**.`;
   });
-  return `\n\n🚫 DIAS FECHADOS (feriado ou bloqueio da agenda — a clínica NÃO atende):\n${linhas.join("\n")}\nNesses dias NÃO existe horário nenhum. Não ofereça, não os chame de "próximo dia útil" e não deduza pela regra do dia da semana ("segunda é dia de Conjunto"). Se o paciente pedir um desses dias, diga que nesse dia não teremos atendimento e ofereça o dia de atendimento mais próximo que esteja na lista de horários.`;
+  return `\n\n🚫 DIAS FECHADOS (feriado, recesso ou bloqueio da agenda — a clínica NÃO atende):\n${linhas.join("\n")}\nNesses dias NÃO existe horário nenhum. Não ofereça, não os chame de "próximo dia útil" e não deduza pela regra do dia da semana ("segunda é dia de Conjunto"). Se o paciente pedir um desses dias, diga que nesse dia não teremos atendimento e ofereça o dia de atendimento mais próximo que esteja na lista de horários. Num RECESSO, se o paciente quiser algo dentro do período, diga com naturalidade que o Dr. Bruno estará em recesso e volta a atender na data acima; ofereça o último dia antes ou o primeiro depois que estejam na lista. Se a data de volta ainda não estiver na sua lista, siga a regra do \"ATÉ ONDE VOCÊ ENXERGA\" (o pedido vai para a equipe) — nunca diga que a agenda \"ainda não abriu\".`;
 }
 // A resposta cita (para oferecer) uma data fechada? Ignora a frase que já diz
 // que o dia está fechado e as consultas que o próprio paciente tem.
@@ -14804,7 +14833,7 @@ function citouDiaFechado(reply, fechados, meusAgendamentos) {
   const dele = new Set((meusAgendamentos || []).map(a => new Date(a.inicio).toLocaleDateString("pt-BR", { timeZone: TZ_BR, day: "2-digit", month: "2-digit" })));
   const semMd = String(reply).replace(/[*_~`]/g, "");
   for (const frase of semMd.split(/(?<=[.!?\n])/)) {
-    if (/feriado|fechad|n[ãa]o (teremos|haver[áa]|h[áa]|vamos ter|tem) atendimento|sem atendimento|n[ãa]o atendemos|n[ãa]o abrimos/i.test(frase)) continue;
+    if (/feriado|fechad|recesso|f[ée]rias|volta(mos|remos|r[áa])? a atender|n[ãa]o (teremos|haver[áa]|h[áa]|vamos ter|tem|estar[áa]|estaremos) (atendimento|atendendo)|sem atendimento|n[ãa]o atendemos|n[ãa]o abrimos/i.test(frase)) continue;
     for (const m of frase.matchAll(/(\d{1,2})\/(\d{1,2})(?!\/?\d)/g)) {
       const dm = `${m[1].padStart(2, "0")}/${m[2].padStart(2, "0")}`;
       if (alvo.has(dm) && !dele.has(dm)) return `ofereceu ${dm}, dia FECHADO na agenda (feriado/bloqueio) — não há atendimento nesse dia`;
