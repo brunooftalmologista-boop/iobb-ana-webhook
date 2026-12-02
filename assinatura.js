@@ -155,16 +155,16 @@ function corpoOculos(doc, d) {
   tituloDoc(doc, d.titulo);   // paciente vai na linha da data (cabecalho): a receita de óculos é a mais cheia
   const cols = [W * 0.34, W * 0.66 / 3, W * 0.66 / 3, W * 0.66 / 3], h = 20;
   const linhas = [["", "ESFÉRICO", "CILÍNDRO", "EIXO"], ...d.linhas];
-  if (d.adicao) linhas.push(["ADIÇÃO", d.adicao, "", ""]);   // na coluna do esférico (Dr. Bruno, 02/12/2026)
+  if (d.adicao) linhas.push(["ADIÇÃO", d.adicao]);   // só rótulo + coluna do esférico (Dr. Bruno, 02/12/2026)
   let y = doc.y;
   for (const [i, ln] of linhas.entries()) {
     let x = L;
     if (i === 0) doc.rect(L, y, W, h).fill(FUNDO).fillColor("#000");
     doc.strokeColor("#9fb0c0");
-    if (ln.length === 2) {   // adição ocupa as três colunas
-      doc.rect(x, y, cols[0], h).stroke(); doc.rect(x + cols[0], y, W - cols[0], h).stroke();
+    if (ln.length === 2) {   // adição: só o rótulo e a coluna do esférico; o resto da linha fica sem célula
+      doc.lineWidth(0.8).rect(x, y, cols[0], h).stroke(); doc.rect(x + cols[0], y, cols[1], h).stroke();
       doc.font("G8").fontSize(11.5).text(ln[0], x + 6, y + 6, { width: cols[0] - 12 });
-      doc.font("G6").text(ln[1], x + cols[0], y + 6, { width: W - cols[0], align: "center" });
+      doc.font("G6").text(ln[1], x + cols[0], y + 6, { width: cols[1], align: "center" });
     } else {
       ln.forEach((t, j) => {
         doc.lineWidth(0.8).rect(x, y, cols[j], h).stroke();

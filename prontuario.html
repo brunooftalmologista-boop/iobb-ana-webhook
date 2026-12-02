@@ -1049,7 +1049,7 @@ ${cabFolha(timbrado,dataExame,"",timbrado?nome:"")}
 ${timbrado?"":pacFolha(nome)}
 <table><thead><tr><th></th><th>ESFÉRICO</th><th>CILÍNDRO</th><th>EIXO</th></tr></thead><tbody>
 ${LR.map(([rot,e,c,x])=>`<tr><td>${rot}</td>${cel(e,c==="—"?"":c,x)}</tr>`).join("\n")}
-${mono?"":`<tr><td>ADIÇÃO</td><td>${esc(r.add||"-")}</td><td></td><td></td></tr>`}
+${mono?"":`<tr class="add"><td>ADIÇÃO</td><td>${esc(r.add||"-")}</td></tr>`}
 </tbody></table>
 ${sugTxt?`<p class="sug">${esc(sugTxt)}</p>`:""}
 ${v("rx-obs")?`<p class="sug" style="white-space:pre-wrap"><b>Observação:</b> ${esc(v("rx-obs"))}</p>`:""}
