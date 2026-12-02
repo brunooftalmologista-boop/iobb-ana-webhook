@@ -137,8 +137,9 @@ function assinatura(doc, quando, rqe, selo) {
   if (sobra < mm(40)) { novaPagina(doc); doc.y = doc.page.margins.top + mm(10); }
   else doc.y += Math.min(mm(10), sobra - mm(40));   // aperta o respiro antes de mandar a assinatura sozinha para outra folha
   doc.font("G8").fontSize(12.5).fillColor("#000").text("Dr. Bruno O. Borges", L, doc.y, { width: W, align: "center" });
-  doc.font("G6").fontSize(10.5).fillColor(CINZA).text("Médico Oftalmologista", { width: W, align: "center" })
-    .text(rqe ? "CRM-DF 17877 · RQE 9314" : "CRM-DF 17877", { width: W, align: "center" });
+  // carimbo (Dr. Bruno, 02/12/2026): tudo em negrito e preto, sempre com o RQE
+  doc.font("G8").fontSize(11).fillColor("#000").text("Médico Oftalmologista", { width: W, align: "center" })
+    .text("CRM-DF 17877 · RQE 9314", { width: W, align: "center" });
   const cw = mm(122), ch = 34, cx = L + (W - cw) / 2, cy = doc.y + mm(5);
   doc.roundedRect(cx, cy, cw, ch, 8).fillAndStroke("#eef8f1", VERDE);
   const r = 9, ox = cx + 12 + r, oy = cy + ch / 2;
@@ -154,7 +155,7 @@ function corpoOculos(doc, d) {
   tituloDoc(doc, d.titulo);   // paciente vai na linha da data (cabecalho): a receita de óculos é a mais cheia
   const cols = [W * 0.34, W * 0.66 / 3, W * 0.66 / 3, W * 0.66 / 3], h = 20;
   const linhas = [["", "ESFÉRICO", "CILÍNDRO", "EIXO"], ...d.linhas];
-  if (d.adicao) linhas.push(["ADIÇÃO", d.adicao]);
+  if (d.adicao) linhas.push(["ADIÇÃO", d.adicao, "", ""]);   // na coluna do esférico (Dr. Bruno, 02/12/2026)
   let y = doc.y;
   for (const [i, ln] of linhas.entries()) {
     let x = L;
