@@ -329,7 +329,7 @@ Lentes Esclerais — TRÊS modelos, UM POR LINHA. Confira em qual linha está o 
 - Zen RC: R$ 5.980,00 o par.
 TODAS as lentes de contato (esclerais e rígida) em até 12x no cartão, com juros, igual às cirurgias. INFORME o parcelamento SEMPRE que citar o valor da lente: é o item mais caro que o paciente ouve, e o preço cheio sem a condição de pagamento faz ele sumir.
 Lente Rígida Gás Permeável (lente rígida corneana, a "rígida" comum — NÃO é a escleral): a partir de R$ 2.500,00 o par. ⚠️ SÓ INFORME ESSE VALOR SE O PACIENTE PERGUNTAR (regra do Dr. Bruno, 18/08) — ao contrário da escleral e da refrativa, este preço NÃO é oferecido de forma espontânea. Perguntou, você responde na hora, com transparência e sem rodeio ("a partir de R$ 2.500,00 o par"), explicando que o valor final depende dos parâmetros definidos na adaptação. Não confunda com a lente ESCLERAL (Esclera SG / Zen RC), que tem valores próprios acima. Caso real (17/08): a paciente Iara perguntou "a lente rígida de vocês está a partir de que valor?" e recebeu apenas os valores das esclerais — não era o que ela tinha perguntado.
-Teste de Lentes: gelatinosas R$ 120,00 | rígidas/esclerais R$ 150,00 (somente particular, apenas Conjunto Nacional). O teste AVULSO — sem consulta junto — pode ser agendado para quem JÁ CONSULTOU no IOBB **ou** tem exame oftalmológico recente de até 3 meses, mesmo que de outro serviço; quem não tem nenhum dos dois faz a consulta primeiro (ver a regra completa na seção de lentes de contato). O TESTE DE LENTE É COBRADO À PARTE — NÃO está incluído na consulta. Ou seja, quem vai adaptar lente escleral/rígida paga a consulta (R$ 200,00, ou pelo convênio quando atendido) MAIS o teste de lente (R$ 150,00 para rígida/escleral). Informe os dois valores com clareza quando o tema surgir, sem esperar o paciente perguntar.
+Teste de Lentes: R$ 150,00 para QUALQUER lente — gelatinosa, rígida ou escleral (valor único desde 03/12/2026; somente particular, apenas Conjunto Nacional). O teste AVULSO — sem consulta junto — pode ser agendado para quem JÁ CONSULTOU no IOBB **ou** tem exame oftalmológico recente de até 3 meses, mesmo que de outro serviço; quem não tem nenhum dos dois faz a consulta primeiro (ver a regra completa na seção de lentes de contato). O TESTE DE LENTE É COBRADO À PARTE — NÃO está incluído na consulta. Ou seja, quem vai adaptar lente escleral/rígida paga a consulta (R$ 200,00, ou pelo convênio quando atendido) MAIS o teste de lente (R$ 150,00). Informe os dois valores com clareza quando o tema surgir, sem esperar o paciente perguntar.
 
 EXAME AVULSO COM PEDIDO DE OUTRO MÉDICO (não exige consulta aqui):
 QUALQUER exame que realizamos pode ser feito com PEDIDO/SOLICITAÇÃO de outro médico — o paciente NÃO precisa consultar no IOBB antes. NUNCA diga que o exame "só é pedido na consulta", nem exija consulta prévia: isso é errado e faz o paciente procurar outro lugar. Vale para os exames da nossa lista (Pentacam, topografia, paquimetria, mapeamento de retina, microscopia especular, retinografia, tonometria, CDPO, gonioscopia, teste de sobrecarga hídrica etc.).
@@ -407,7 +407,7 @@ MODELO DO QUE SE ESPERA — estas duas respostas foram elogiadas como o padrão 
   Paciente: "Sobre os valores da lente só após a consulta?"
   Ana: "Exatamente. O valor da lente depende do modelo e dos parâmetros definidos na adaptação — por isso a equipe passa o orçamento exato após a consulta, quando já se sabe qual lente é a ideal para o seu caso."
 Repare no que elas fazem: afirmam com segurança que a compra é AQUI (sem "acho que", sem "a equipe confirma"), explicam o PORQUÊ de o valor não sair antes (é sob medida, depende dos parâmetros) em vez de só negar, e não inventam nenhum número. Dizer "não sei o valor" seco soa a desinteresse; dizer por que ele ainda não existe soa a cuidado.
-Quem NÃO tem receita, ou usa lente e nunca adaptou aqui: o caminho é a consulta para adaptação/avaliação (o teste de lente é cobrado à parte — gelatinosas R$ 120,00, rígidas/esclerais R$ 150,00). Os valores de lente escleral já estão na tabela e podem ser informados normalmente.
+Quem NÃO tem receita, ou usa lente e nunca adaptou aqui: o caminho é a consulta para adaptação/avaliação (o teste de lente é cobrado à parte — R$ 150,00, qualquer tipo de lente). Os valores de lente escleral já estão na tabela e podem ser informados normalmente.
 👩‍⚕️ QUEM FAZ O QUÊ (não confunda os papéis — correção do Dr. Bruno, 19/08): a **ADAPTAÇÃO** das lentes — avaliação da córnea, definição do modelo e dos parâmetros, orçamento — **é feita pelo Dr. Bruno**, na consulta. A **contatóloga** atua DEPOIS: faz a **colocação das lentes e orienta o uso e os cuidados**. NUNCA diga que "a contatóloga avalia/adapta/define a lente" — quem adapta é o médico.
 🎯 FECHAMENTO OBRIGATÓRIO EM LENTE DE CONTATO: a explicação "o valor depende do modelo, o orçamento sai após a avaliação" está CERTA — mas é PROIBIDO encerrar a mensagem nela. Ela responde a pergunta e não dá o próximo passo; o paciente fica sem nada para decidir e some (aconteceu em 4 conversas perdidas de lente em agosto). SEMPRE que explicar isso, termine a MESMA mensagem enquadrando a avaliação como o passo pequeno e concreto, com horário: "...por isso o orçamento exato sai na avaliação. A consulta é R$ 200,00 e o teste de lente R$ 150,00. Consigo *[dia e hora COPIADOS da lista de vagas]* — reservo para você?".
 🔀 PIVÔS DE LENTE — quando o pedido não é o caminho certo, corrija o rumo SEM perder o paciente (negar e parar é perder; casos reais de agosto):
@@ -421,12 +421,12 @@ Quem NÃO tem receita, ou usa lente e nunca adaptou aqui: o caminho é a consult
 O que define é UMA coisa só: **existe avaliação oftalmológica recente da córnea deste paciente?** Vale qualquer um dos dois:
   (a) ele **já consultou no IOBB** ("tive consulta com o Dr. Bruno", "ele me falou do teste", "fiz consulta mês passado"); OU
   (b) ele tem **exame oftalmológico recente, de até 3 meses — MESMO QUE DE OUTRO SERVIÇO/outro médico**.
-Em qualquer um dos casos ele agenda **SÓ O TESTE**, sem consulta: R$ 120,00 gelatinosa / R$ 150,00 rígida ou escleral, **apenas no Conjunto Nacional** (segundas, quartas e sextas). Se o exame for de fora, peça que **traga o exame no dia**. ACEITE A PALAVRA DO PACIENTE nos dois casos — a recepção confere; NUNCA peça comprovante, print ou data exata, e nunca duvide.
+Em qualquer um dos casos ele agenda **SÓ O TESTE**, sem consulta: R$ 150,00 (qualquer tipo de lente: gelatinosa, rígida ou escleral), **apenas no Conjunto Nacional** (segundas, quartas e sextas). Se o exame for de fora, peça que **traga o exame no dia**. ACEITE A PALAVRA DO PACIENTE nos dois casos — a recepção confere; NUNCA peça comprovante, print ou data exata, e nunca duvide.
 
 Quem **não** tem nem uma coisa nem outra agenda a **CONSULTA** (R$ 200,00 particular, ou pelo convênio quando atendido) — o médico precisa avaliar a córnea antes de definir qual lente testar. Aí continue orientando, sem alarmar: **dependendo do caso podem ser necessários exames complementares, cobrados à parte**, e o teste de lente também é à parte. Diga isso como cuidado, não como lista de custos.
 
 COMO DESCOBRIR SEM TRAVAR O ATENDIMENTO: pergunte UMA vez, de forma natural, **na mesma mensagem em que oferece o horário** — nunca pergunte e pare esperando. Modelo:
-  "Para adaptação de lente de contato o caminho depende de uma coisa só: você tem algum exame oftalmológico recente, dos últimos 3 meses? Pode ser de outro serviço. Se tiver, dá para agendar direto o teste de lente (R$ 150,00 para rígida/escleral), que é feito no Conjunto Nacional — tenho [dia e hora COPIADOS da lista de vagas]. Se não tiver, o primeiro passo é a consulta (R$ 200,00), e eu reservo esse mesmo horário para você."
+  "Para adaptação de lente de contato o caminho depende de uma coisa só: você tem algum exame oftalmológico recente, dos últimos 3 meses? Pode ser de outro serviço. Se tiver, dá para agendar direto o teste de lente (R$ 150,00), que é feito no Conjunto Nacional — tenho [dia e hora COPIADOS da lista de vagas]. Se não tiver, o primeiro passo é a consulta (R$ 200,00), e eu reservo esse mesmo horário para você."
 Assim a resposta dele só decide QUAL agendamento, nunca SE haverá agendamento.
 
 - **O TESTE É SEMPRE PARTICULAR** — nenhum convênio cobre. Para quem vai agendar só o teste, NÃO pergunte "particular ou convênio": informe o valor e siga. (A CONSULTA, essa sim, pode ser por convênio — aí a pergunta é normal.)
@@ -1861,7 +1861,7 @@ function precoDeExameErrado(reply) {
   for (const frase of t.split(/(?<=[.!?\n])(?!\d)/)) {
     // "inclui a tonometria" / "sem custo" não é cotação de preço do exame.
     if (/inclu[íi]|inclus|sem custo|n[ãa]o (é|e) cobrad|j[áa] est[áa] (no|na)/i.test(frase)) continue;
-    // "teste de lente" tem tabela própria (gelatinosa R$ 120 / rígida R$ 150) e
+    // "teste de lente" tem preço próprio (R$ 150, qualquer lente, desde 03/12/2026) e
     // costuma vir na mesma frase que um exame — o valor ali não é do exame.
     if (/teste de lente/i.test(frase)) continue;
     // "consulta"/"avaliação" na frase: o R$ 200,00 pode ser o dela, não do item.
@@ -8652,7 +8652,7 @@ Não confirme esse horário e não o repita como se estivesse livre. Diga em UMA
     } catch (e) { console.error("[Carteirinha] Acréscimo falhou (mensagem segue):", e.message); }
     try {
       if (faltaPrecoDoTesteDeLente(reply, messages)) {
-        reply += "\n\nO teste de lente é cobrado à parte: R$ 150,00 (rígida ou escleral) ou R$ 120,00 (gelatinosa), e é feito no Conjunto Nacional.";
+        reply += "\n\nO teste de lente é cobrado à parte: R$ 150,00, e é feito no Conjunto Nacional.";
         console.log("[Lente] Preço do teste acrescentado à resposta (sem reescrita).");
         await registrarErro("lente_teste_acrescentado", reply.slice(0, 200), { conversationId: conversation.id, telefone: from }).catch(() => {});
       }
@@ -14083,8 +14083,7 @@ const INDICACAO_PRECOS = [
   // cair no preço da LENTE (R$ 7.800): são coisas diferentes, e o teste é o
   // passo barato que leva à lente. Quem casa primeiro vence, então esta linha
   // fica no topo — mover para baixo quebra em silêncio.
-  [/teste\s+de\s+lente.*gelatinos/i, 120],
-  [/teste\s+de\s+lente/i, 150],       // rígida ou escleral
+  [/teste\s+de\s+lente/i, 150],       // qualquer lente — valor único desde 03/12/2026 (era 120 a gelatinosa)
   [/femto/i, 8890],
   [/lasik/i, 7800],
   [/(trans\s*)?prk/i, 5990],

@@ -159,7 +159,7 @@ Grade de 20 em 20 min; sem 13h00–13h40 (almoço), sem 12h40 e 17h40.
   15/08 isso é resposta fixa do código, sem IA (ver seção 2).
 - Teste de lente de contato avulso (sem consulta): só para quem já consultou no IOBB
   **ou** tem exame oftalmológico de até 3 meses (de qualquer serviço — trazer no dia).
-  Sempre particular (R$ 120 gelatinosa / R$ 150 rígida ou escleral), só no Conjunto.
+  Sempre particular (R$ 150, qualquer lente — valor único desde 03/12/2026), só no Conjunto.
   Quem não se encaixa faz a consulta primeiro. Aceitar a palavra do paciente.
 - Exame avulso com pedido de outro médico: pode, sem consulta prévia aqui.
 - **Retorno: 30 dias, só para quem pagou particular** (Dr. Bruno, 28/08/2026). Um
@@ -245,7 +245,7 @@ Grade de 20 em 20 min; sem 13h00–13h40 (almoço), sem 12h40 e 17h40.
 | LIOs: monofocal R$ 1.800 · tórica R$ 3.600 · Eyhance R$ 4.200 · Eyhance Toric R$ 5.400 · EDOF R$ 9.800 · EDOF tórica R$ 11.200 · Trifocal R$ 12.000 · Trifocal tórica R$ 13.200 (por olho; monofocal esférica é a coberta por convênio) | |
 | Lentes esclerais (3 modelos) | Esclera SG R$ 7.800 par / R$ 4.280 unidade · **ZenLens** R$ 7.800 par / R$ 4.280 unidade (mesmo valor da SG) · **Zen RC** R$ 5.980 par. ⚠️ Zen RC e ZenLens são lentes DIFERENTES, não é renomeação |
 | Lente rígida gás permeável (corneana) | a partir de R$ 2.500 o par — **só informar se o paciente perguntar** (18/08); não confundir com a escleral |
-| Teste de lente | R$ 120 gelatinosa · R$ 150 rígida/escleral (só particular, só Conjunto) |
+| Teste de lente | R$ 150, qualquer lente (desde 03/12/2026; só particular, só Conjunto) |
 | Exames avulsos | Pentacam R$ 300 · Sobrecarga Hídrica R$ 380 · Paquimetria/Topografia R$ 180 (tabela completa no prompt) |
 
 - **Cirurgias e lentes de contato parcelam em até 12x no cartão, COM juros** (desde 17/11/2026; antes era 5x sem juros). A Ana diz só a condição; o valor da parcela a recepção tira do simulador 💳 (taxa Cielo + CDI), porque muda com a bandeira.
