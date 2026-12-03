@@ -3992,7 +3992,11 @@ async function processarAgendarDaAna({ registro, patient, from, conversationId, 
     // Deixá-lo no lugar antigo daria ReferenceError de TDZ DENTRO de um try —
     // engolido pelo catch, e o nome voltaria nulo sem ninguém saber. Já perdi
     // seis dias com esse mesmo padrão em setembro.
-    const telefone = limpo(registro.telefone) || patient?.phone || from || null;
+    // 03/12/2026: a mãe marcou para o Fernando e a Ana gravou o telefone DELE como
+    // veio digitado ("61 98198-6588"). Sem normalizar, nenhuma busca por telefone
+    // (fonesBR = só dígitos) casa com a linha. Normaliza; se não for um número
+    // válido, cai no telefone da conversa como antes.
+    const telefone = normalizePhoneBR(limpo(registro.telefone)) || patient?.phone || from || null;
     // 🪪 NOME NUNCA PODE FICAR NULO NA AGENDA. A recepção chama pelo nome; uma
     // linha sem nome vira um paciente anônimo no balcão.
     // Caso Ana Rosa Pereira da Silva (24/09/2026): paciente antiga, a ficha
@@ -4570,15 +4574,27 @@ function sobrouDaRemarcacao(registro, antes, ativas, agoraMs = Date.now()) {
 //    mexer na consulta DEPOIS de ela ser criada → é essa; cancela e registra;
 //  • qualquer outra coisa → não cancela nada, registra cancelar_nao_achou e avisa a
 //    equipe (a Ana pode ter dito "cancelado" ao paciente).
+// Filtro "consultas deste paciente" para o [CANCELAR]: telefone da conversa OU
+// marcada NESTA conversa. 03/12/2026 (Fernando): a mãe marcou pelo WhatsApp dela
+// com o telefone do filho na ficha; no dia pediu para cancelar, a Ana disse
+// "Consulta do Fernando cancelada" — e a busca, só pelo telefone de quem
+// escrevia, não achou nada: caiu no "provavelmente já tratado", sem log, sem
+// aviso, e a consulta seguiu confirmada. Com o conversation_id ela aparece.
+function filtroConsultasDaConversa(q, from, conversationId) {
+  const fones = fonesBR(from);
+  const conv = /^[0-9a-f-]{36}$/i.test(String(conversationId || "")) ? String(conversationId) : null;
+  if (conv && fones.length) return q.or(`paciente_telefone.in.(${fones.join(",")}),conversation_id.eq.${conv}`);
+  if (conv) return q.eq("conversation_id", conv);
+  return q.in("paciente_telefone", fones);
+}
 async function cancelarPorHoraAproximada({ ini, unidade, from, conversationId }) {
   try {
-    const fones = fonesBR(from);
-    const { data: exatos } = await supabase.from("appointments").select("id")
-      .in("paciente_telefone", fones).eq("inicio", ini.toISOString()).limit(1);
+    const { data: exatos } = await filtroConsultasDaConversa(supabase.from("appointments").select("id"), from, conversationId)
+      .eq("inicio", ini.toISOString()).limit(1);
     if ((exatos || []).length) return null;             // existiu e já não está ativo: já tratado
-    const { data: ativas } = await supabase.from("appointments")
-      .select("id, unidade, inicio, created_at, paciente_nome")
-      .in("paciente_telefone", fones).in("status", ["reservado", "confirmado"])
+    const { data: ativas } = await filtroConsultasDaConversa(supabase.from("appointments")
+      .select("id, unidade, inicio, created_at, paciente_nome"), from, conversationId)
+      .in("status", ["reservado", "confirmado"])
       .gte("inicio", new Date().toISOString());
     if (!(ativas || []).length) return null;            // nada ativo: nada a cancelar
     const dia = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: TZ_BR });
@@ -4634,9 +4650,8 @@ async function processarCancelarDaAna({ registro, from, conversationId }) {
       if (un.includes("taguatinga") || un.includes("aguas claras")) unidade = "Taguatinga";
       else if (un.includes("conjunto") || un.includes("asa norte")) unidade = "Conjunto Nacional";
     }
-    const { data: achados } = await supabase.from("appointments")
-      .select("id, unidade, origem, paciente_nome")
-      .in("paciente_telefone", fonesBR(from)).eq("inicio", ini.toISOString())
+    const { data: achados } = await filtroConsultasDaConversa(supabase.from("appointments")
+      .select("id, unidade, origem, paciente_nome"), from, conversationId).eq("inicio", ini.toISOString())
       .in("status", ["reservado", "confirmado"]);
     // 19/08/2026: caiu a exigência de origem "ana" — o iClinic acabou e a agenda
     // da Ana é a única, então consulta da secretária também é cancelável por ela
