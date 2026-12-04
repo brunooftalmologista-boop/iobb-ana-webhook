@@ -136,10 +136,17 @@ function assinatura(doc, quando, rqe, selo) {
   const sobra = doc.page.height - doc.page.margins.bottom - doc.y;
   if (sobra < mm(40)) { novaPagina(doc); doc.y = doc.page.margins.top + mm(10); }
   else doc.y += Math.min(mm(10), sobra - mm(40));   // aperta o respiro antes de mandar a assinatura sozinha para outra folha
-  doc.font("G8").fontSize(12.5).fillColor("#000").text("Dr. Bruno O. Borges", L, doc.y, { width: W, align: "center" });
-  // carimbo (Dr. Bruno, 02/12/2026): tudo em negrito e preto, sempre com o RQE
-  doc.font("G8").fontSize(11).fillColor("#000").text("Médico Oftalmologista", { width: W, align: "center" })
-    .text("CRM-DF 17877 · RQE 9314", { width: W, align: "center" });
+  // carimbo (Dr. Bruno, 04/12/2026): retângulo de borda dupla, maiúsculas, tinta azul
+  // — igual ao das impressões do prontuário. Sempre com o RQE.
+  const TINTA = "#1c3578", linhas = [["DR. BRUNO O. BORGES", 12, 0.4], ["MÉDICO OFTALMOLOGISTA", 8.8, 0.6], ["CRM-DF 17877 · RQE 9314", 8.8, 0.6]];
+  doc.font("G8");
+  const larg = Math.max(...linhas.map(([t, fs, cs]) => doc.fontSize(fs).widthOfString(t, { characterSpacing: cs })));
+  const kw = larg + mm(10), kh = linhas.reduce((a, [, fs]) => a + fs * 1.3, 0) + mm(3.2), kx = L + (W - kw) / 2, ky = doc.y;
+  doc.lineWidth(0.9).strokeColor(TINTA).roundedRect(kx, ky, kw, kh, 4.5).stroke()
+    .roundedRect(kx + 2.4, ky + 2.4, kw - 4.8, kh - 4.8, 3).stroke();
+  let ty = ky + mm(1.6) + 0.5;
+  for (const [t, fs, cs] of linhas) { doc.fontSize(fs).fillColor(TINTA).text(t, L, ty, { width: W, align: "center", characterSpacing: cs, lineBreak: false }); ty += fs * 1.3; }
+  doc.fillColor("#000").strokeColor("#000"); doc.x = L; doc.y = ky + kh;
   const cw = mm(122), ch = 34, cx = L + (W - cw) / 2, cy = doc.y + mm(5);
   doc.roundedRect(cx, cy, cw, ch, 8).fillAndStroke("#eef8f1", VERDE);
   const r = 9, ox = cx + 12 + r, oy = cy + ch / 2;
