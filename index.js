@@ -3754,10 +3754,16 @@ async function syncIClinicTodas() {
   // segue bloqueando aqueles horários. O que deixa de acontecer é a atualização
   // — consulta nova lançada no iClinic fica invisível para a Ana (risco de
   // overbooking) e cancelamento feito lá não libera a vaga aqui.
+  // 04/12/2026: o Supabase caiu (503) entre 7h34 e 7h38; a leitura desta chave
+  // falhou, o "sem a chave, segue ligado" religou a sincronização e às 7h39 ela
+  // gravou 175 "Bloqueado (iClinic)" (9h00 e 12h20, todo dia até março) + 3
+  // pacientes antigos no Taguatinga — que, como a vaga é do MÉDICO, tiraram
+  // essas horas também do Conjunto. Agora é ao contrário: só roda se a chave
+  // disser "true" EXPLICITAMENTE; erro de leitura ou chave ausente = desligado.
   try {
-    const { data } = await supabase.from("settings").select("value").eq("key", "sync_iclinic_enabled").maybeSingle();
-    if (String(data?.value || "").trim().toLowerCase() === "false") return;
-  } catch (e) { /* sem a chave, segue ligado */ }
+    const { data, error } = await supabase.from("settings").select("value").eq("key", "sync_iclinic_enabled").maybeSingle();
+    if (error || String(data?.value || "").trim().toLowerCase() !== "true") return;
+  } catch (e) { return; }
   const cfg = await getIcalSyncConfig();
   if (!cfg.length) return;   // sem URLs ainda — nada a fazer
   for (const c of cfg) {
