@@ -1071,7 +1071,8 @@ const dataExt=d=>{ const m=String(d||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/
 function cabFolha(timbrado,data,via,pacNaLinha){ return (timbrado?"":`<div class="topo"><img src="/prontuario/logo.png" alt="Instituto de Olhos Bruno Borges"><div class="med"><b>Dr. Bruno O. Borges</b><br>Médico Oftalmologista · CRM-DF 17877 · RQE 9314<br>(61) 3033-6605 · (61) 98406-0001</div></div>`)
   +`<div class="linha-data">${pacNaLinha?`<span class="pl">Paciente: <b>${esc(pacNaLinha)}</b></span>`:`<span class="v">${esc(via||"")}</span>`}<span>Brasília, ${esc(dataExt(data))}</span></div>`; }
 function pacFolha(nome,extras=[]){ const ex=extras.filter(Boolean); return `<div class="pac"><div><small>PACIENTE</small><b>${esc(nome)}</b></div>${ex.length?`<div class="ex">${ex.map(esc).join("<br>")}</div>`:""}</div>`; }
-function assFolha(rqe,timbrado,extra="",semTraco=false){ return `<div class="ass"${extra}>${semTraco?"":`<div class="linha"></div>`}<div class="carimbo"><span class="n">Dr. Bruno O. Borges</span><span class="l">Médico Oftalmologista</span><span class="l">CRM-DF 17877 · RQE 9314</span></div></div>`
+// sem traço em NENHUM documento (Dr. Bruno, 04/12/2026): ele assina sobre o carimbo
+function assFolha(rqe,timbrado,extra="",semTraco=true){ return `<div class="ass"${extra}><div class="carimbo"><span class="n">Dr. Bruno O. Borges</span><span class="l">Médico Oftalmologista</span><span class="l">CRM-DF 17877 · RQE 9314</span></div></div>`
   +(timbrado?"":`<div class="rod">Instituto de Olhos Bruno Borges · Shopping Conjunto Nacional, sala 6017 · Brasília - DF · (61) 3033-6605 · (61) 98406-0001</div>`); }
 function abrirReceita({titulo,folhas,timbrado,status}){
   const M=MARGENS_TIMBRADO;
