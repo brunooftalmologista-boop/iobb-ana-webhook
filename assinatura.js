@@ -136,18 +136,17 @@ function assinatura(doc, quando, rqe, selo) {
   const sobra = doc.page.height - doc.page.margins.bottom - doc.y;
   if (sobra < mm(40)) { novaPagina(doc); doc.y = doc.page.margins.top + mm(10); }
   else doc.y += Math.min(mm(10), sobra - mm(40));   // aperta o respiro antes de mandar a assinatura sozinha para outra folha
-  // PDF assinado (Dr. Bruno, 04/12/2026): sem o carimbo azul (esse fica só nas
-  // impressões para assinar à caneta), mas COM os dados do médico em texto.
-  doc.font("G8").fontSize(12.5).fillColor("#000").text("Dr. Bruno O. Borges", L, doc.y, { width: W, align: "center" });
-  doc.font("G8").fontSize(11).fillColor("#000").text("Médico Oftalmologista", { width: W, align: "center" })
-    .text("CRM-DF 17877 · RQE 9314", { width: W, align: "center" });
-  const cw = mm(122), ch = 34, cx = L + (W - cw) / 2, cy = doc.y + mm(5);
+  // PDF assinado (Dr. Bruno, 04/12/2026): sem carimbo e sem bloco de nome solto —
+  // os dados do médico vão DENTRO do selo da assinatura digital. (O carimbo azul
+  // fica só nas impressões para assinar à caneta, em prontuario.html.)
+  const cw = mm(132), ch = 46, cx = L + (W - cw) / 2, cy = doc.y + mm(3);
   doc.roundedRect(cx, cy, cw, ch, 8).fillAndStroke("#eef8f1", VERDE);
-  const r = 9, ox = cx + 12 + r, oy = cy + ch / 2;
+  const r = 9, ox = cx + 12 + r, oy = cy + ch / 2, tx = ox + r + 8, tw = cw - 2 * r - 30;
   doc.circle(ox, oy, r).fill(VERDE);
   doc.moveTo(ox - 4, oy).lineTo(ox - 1, oy + 3.4).lineTo(ox + 4.6, oy - 3.4).lineWidth(1.8).strokeColor("#fff").stroke();
-  doc.font("G8").fontSize(10.5).fillColor(VERDE).text(`${selo || "Assinado digitalmente"} · ICP-Brasil`, ox + r + 8, cy + 6, { width: cw - 2 * r - 30, lineBreak: false });
-  doc.font("G6").fontSize(8.5).fillColor(CINZA).text(`Em ${quando}. Confira a assinatura em validar.iti.gov.br`, ox + r + 8, cy + 19, { width: cw - 2 * r - 30, lineBreak: false });
+  doc.font("G8").fontSize(10.5).fillColor(VERDE).text(`${selo || "Assinado digitalmente"} · ICP-Brasil`, tx, cy + 6, { width: tw, lineBreak: false });
+  doc.font("G8").fontSize(9).fillColor("#000").text("Dr. Bruno O. Borges · Médico Oftalmologista · CRM-DF 17877 · RQE 9314", tx, cy + 19.5, { width: tw, lineBreak: false });
+  doc.font("G6").fontSize(8.5).fillColor(CINZA).text(`Em ${quando}. Confira a assinatura em validar.iti.gov.br`, tx, cy + 32, { width: tw, lineBreak: false });
   doc.fillColor("#000").strokeColor("#000"); doc.x = L; doc.y = cy + ch + 6;
 }
 
