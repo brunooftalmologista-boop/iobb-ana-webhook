@@ -15258,7 +15258,8 @@ const AUDITORIA_DESTINO = (readEnv("AUDITORIA_DESTINO") || NUMEROS_ADMIN[0]).tri
 // Hora efetiva: settings.auditoria_hora (ajustável sem deploy) > env > 7.
 async function horaDaAuditoria() {
   try {
-    const { data } = await supabase.from("settings").select("value").eq("key", "auditoria_hora").maybeSingle();
+    const { data, error } = await supabase.from("settings").select("value").eq("key", "auditoria_hora").maybeSingle();
+    if (error) return null;                 // 04/12: banco fora do ar não pode religar o que está "off"
     const v = (data?.value || "").trim().toLowerCase();
     if (v === "off") return null;
     const n = Number(v);
