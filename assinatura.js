@@ -136,17 +136,9 @@ function assinatura(doc, quando, rqe, selo) {
   const sobra = doc.page.height - doc.page.margins.bottom - doc.y;
   if (sobra < mm(40)) { novaPagina(doc); doc.y = doc.page.margins.top + mm(10); }
   else doc.y += Math.min(mm(10), sobra - mm(40));   // aperta o respiro antes de mandar a assinatura sozinha para outra folha
-  // carimbo (Dr. Bruno, 04/12/2026): retângulo de borda dupla, maiúsculas, tinta azul
-  // — igual ao das impressões do prontuário. Sempre com o RQE.
-  const TINTA = "#1c3578", linhas = [["DR. BRUNO O. BORGES", 9.8, 0.3], ["MÉDICO OFTALMOLOGISTA", 7.2, 0.5], ["CRM-DF 17877 · RQE 9314", 7.2, 0.5]];
-  doc.font("G8");
-  const larg = Math.max(...linhas.map(([t, fs, cs]) => doc.fontSize(fs).widthOfString(t, { characterSpacing: cs })));
-  const kw = larg + mm(8), kh = linhas.reduce((a, [, fs]) => a + fs * 1.3, 0) + mm(2.6), kx = L + (W - kw) / 2, ky = doc.y;
-  doc.lineWidth(0.9).strokeColor(TINTA).roundedRect(kx, ky, kw, kh, 4).stroke()
-    .roundedRect(kx + 2.1, ky + 2.1, kw - 4.2, kh - 4.2, 2.6).stroke();
-  let ty = ky + mm(1.3) + 0.5;
-  for (const [t, fs, cs] of linhas) { doc.fontSize(fs).fillColor(TINTA).text(t, L, ty, { width: W, align: "center", characterSpacing: cs, lineBreak: false }); ty += fs * 1.3; }
-  doc.fillColor("#000").strokeColor("#000"); doc.x = L; doc.y = ky + kh;
+  // Sem carimbo no PDF assinado (Dr. Bruno, 04/12/2026): a assinatura digital já
+  // identifica o médico, e nome/CRM/RQE estão no cabeçalho. O carimbo azul fica só
+  // nas impressões para assinar à caneta (prontuario.html).
   const cw = mm(122), ch = 34, cx = L + (W - cw) / 2, cy = doc.y + mm(5);
   doc.roundedRect(cx, cy, cw, ch, 8).fillAndStroke("#eef8f1", VERDE);
   const r = 9, ox = cx + 12 + r, oy = cy + ch / 2;

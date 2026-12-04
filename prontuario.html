@@ -2084,7 +2084,7 @@ function gerarColirios(assinar){
 ${pacFolha(nome,duasVias?[`Idade: ${idade!=null?idade+" anos":"________"}`,`Sexo: ${sexo||"________"}`]:[])}
 ${gruposVia(ms).map(([via,lista,ini])=>`<h3 class="uso">${VIA_UP[via]||"USO "+via.toUpperCase()}</h3>
 <ol class="meds" start="${ini}">${lista.map(m=>`<li><div class="med-n"><span>${esc(m.med)}</span><span>${esc(m.qtd||"")}</span></div><div class="med-p">${esc(m.pos)}</div></li>`).join("")}</ol>`).join("")}
-${assFolha(false,timbrado)}`;
+${assFolha(false,timbrado,' style="margin-top:12mm"')}`;   // carimbo logo abaixo dos medicamentos, não no pé da folha (Dr. Bruno, 04/12/2026)
   if(assinar) return enviarAssinado("colirios",{nome,data,idade:idade??null,sexo,duas_vias:duasVias,meds:gruposVia(ms).flatMap(([,l])=>l).map(m=>({med:m.med,qtd:m.qtd,pos:m.pos,via:m.via}))},statusCol);
   abrirReceita({titulo:`Receita - ${nome}`,folhas:duasVias?[folha("1ª via · farmácia"),folha("2ª via · paciente")]:[folha("")],timbrado,status:statusCol});
 }
