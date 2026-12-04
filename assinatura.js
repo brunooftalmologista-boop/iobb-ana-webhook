@@ -136,9 +136,11 @@ function assinatura(doc, quando, rqe, selo) {
   const sobra = doc.page.height - doc.page.margins.bottom - doc.y;
   if (sobra < mm(40)) { novaPagina(doc); doc.y = doc.page.margins.top + mm(10); }
   else doc.y += Math.min(mm(10), sobra - mm(40));   // aperta o respiro antes de mandar a assinatura sozinha para outra folha
-  // Sem carimbo no PDF assinado (Dr. Bruno, 04/12/2026): a assinatura digital já
-  // identifica o médico, e nome/CRM/RQE estão no cabeçalho. O carimbo azul fica só
-  // nas impressões para assinar à caneta (prontuario.html).
+  // PDF assinado (Dr. Bruno, 04/12/2026): sem o carimbo azul (esse fica só nas
+  // impressões para assinar à caneta), mas COM os dados do médico em texto.
+  doc.font("G8").fontSize(12.5).fillColor("#000").text("Dr. Bruno O. Borges", L, doc.y, { width: W, align: "center" });
+  doc.font("G8").fontSize(11).fillColor("#000").text("Médico Oftalmologista", { width: W, align: "center" })
+    .text("CRM-DF 17877 · RQE 9314", { width: W, align: "center" });
   const cw = mm(122), ch = 34, cx = L + (W - cw) / 2, cy = doc.y + mm(5);
   doc.roundedRect(cx, cy, cw, ch, 8).fillAndStroke("#eef8f1", VERDE);
   const r = 9, ox = cx + 12 + r, oy = cy + ch / 2;
